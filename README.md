@@ -140,6 +140,6 @@ Start with the [contributing guide](CONTRIBUTING.md), [contributor guidance](AGE
 
 ## Security
 
-Keep secrets, private source, and customer data out of memory inputs. Burr redacts known patterns and uses guarded filesystem writes. The dashboard binds to loopback and requires a fresh access URL when it starts. See the [security policy](SECURITY.md) for reporting and [trust boundaries](ARCHITECTURE.md#trust-boundaries) for details.
+Keep secrets, private source, and customer data out of memory inputs. Burr redacts known patterns and uses guarded filesystem writes. The dashboard binds to loopback. The fresh access URL was added after npm release `0.1.0`. Keep that URL private. See the [security policy](SECURITY.md) for reporting and [trust boundaries](ARCHITECTURE.md#trust-boundaries) for details.
 
 Burr is open source under the [MIT License](LICENSE).
