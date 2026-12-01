@@ -1,6 +1,6 @@
 # Burr architecture
 
-Burr stores debugging memory on the local machine. It has two entry paths.
+Burr stores debugging memory on the local machine. The [architecture diagram](assets/burr-architecture.svg) shows its two entry paths and where each writes.
 
 ## Skills and CLI
 

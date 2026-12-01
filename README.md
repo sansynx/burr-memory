@@ -1,167 +1,133 @@
 <p align="center">
-  <img src="assets/burr-mark.svg" width="112" height="112" alt="Burr logo">
+  <img src="assets/burr-mark.svg" width="88" height="88" alt="Burr logo">
 </p>
-<h1 align="center">Burr</h1>
-<p align="center"><strong>Local debugging memory for coding agents.</strong><br>Save a verified fix once. Find it again in your next session.</p>
+<h1 align="center">Burr Memory</h1>
 <p align="center">
-  <a href="LICENSE">MIT license</a> ·
-  <a href="https://www.npmjs.com/package/burr-memory">npm: burr-memory</a> ·
-  <a href="https://sansynx.github.io/burr-site/">Website & documentation</a> ·
-  <a href="https://github.com/sansynx/burr-memory/issues">Report a bug</a>
+  Local debugging memory for coding agents.<br>
+  Search past fixes, capture useful failures, and save a playbook after you verify the fix.
+</p>
+<p align="center">
+  <a href="https://www.npmjs.com/package/burr-memory">npm</a> ·
+  <a href="https://sansynx.github.io/burr-site/">Docs</a> ·
+  <a href="https://github.com/sansynx/burr-memory/issues">Issues</a> ·
+  <a href="LICENSE">MIT license</a>
 </p>
 
-Burr stores reusable failures and verified fixes on your machine. Its CLI and agent skills help you search before debugging, capture useful evidence, and save a playbook after verification. Optional host adapters record tool outcomes and interrupt repeated failures.
+Burr keeps memory on the machine where it runs and shares it across that user's projects. Skills and CLI commands work on their own. Supported host adapters can also observe tool results and flag repeated failures. Burr needs no account or API key and works offline after installation.
 
-No account, API key, hosted memory, or telemetry. Burr itself makes no network requests after installation. Your coding agent and its model provider remain separate services.
+[Architecture](#system-architecture) · [Low-level design](#low-level-design) · [Setup](#setup) · [Contributing](#contributing) · [Security](#security)
 
-## Quick start
+## System architecture
 
-Requires **Node.js 22.12+**. Development and CI support Node 22, 24, and 26.
+<img src="assets/burr-architecture.svg" width="668" height="237" alt="The CLI and skills use Markdown memory and project usage logs. Optional host adapters and the runtime use scoped JSON lessons and JSONL run and metrics logs.">
 
-```bash
-npm install -g burr-memory@latest
-burr global
-```
+| Layer | Responsibility |
+| --- | --- |
+| [Skills](skills/) and [installers](src/cli/init.ts) | Give the agent the debugging workflow and install the supported host files while preserving edited rules. |
+| [CLI and Markdown memory](src/shared/memory.ts) | Run search, capture, resolve, and promote. Store shared Markdown separately from each project's usage log. |
+| [Host adapters and runtime](src/codex/hooks.ts) | Translate host events, evaluate loops against recent actions, and record tool outcomes in per-session ledgers. |
+| [Learning](src/learning/) | Retrieve scoped JSON lessons and admit, merge, or discard candidates from verified runs. An admitted runtime playbook can also be exported as Markdown. |
+| [Metrics and dashboard](src/metrics/tracker.ts) | Aggregate local outcomes for `burr stats`, `burr compare`, and the [loopback dashboard](src/cli/dashboard.ts). |
 
-Re-run the install command to update to the latest published release. Updates are not automatic.
+CLI search reads Markdown. Runtime retrieval reads structured JSON. An exported playbook is the bridge from runtime learning to CLI search. See the [architecture reference](ARCHITECTURE.md) for implementation links and filesystem boundaries.
 
-This installs user-level skills and supported host hooks. **Review new Codex hooks in `/hooks` before using them.** Cursor and Windsurf need project installation or manual global configuration.
+## Low-level design
 
-```bash
-cd your-project
-burr init
-burr search "TypeError: response.users is undefined"
-```
+### CLI memory data flow
 
-<details>
-<summary>Install in one project instead</summary>
+<img src="assets/burr-how-it-works.svg" width="554" height="197" alt="Search ranks redacted queries against Markdown and returns quoted hits. Capture filters and saves a failure signal. Resolve checks verification text and saves a playbook.">
 
-```bash
-npm install -D burr-memory@latest
-npm exec -- burr init
-npm exec -- burr search "your error"
-```
+| Command | Input and processing | Result |
+| --- | --- | --- |
+| `burr search` | Redact the query and rank tokens against filenames, frontmatter, and body text in shared and legacy project Markdown. | Up to five quoted hits with paths and excerpts. Shared hits win ties. |
+| `burr capture` | Redact and bound the error and optional stack, command, or attempts. Screen out common transient failures. | A Markdown signal keyed by an error signature, or a discard reason. |
+| `burr resolve` | Redact the error, root cause, fix, and reported verification. Admission checks the text for a passing outcome. | A Markdown playbook keyed by error and root cause, or a discard reason. |
+| `burr promote` | Read a legacy project playbook and check its path and format before copying it. | A shared Markdown playbook. |
 
-The package name is `burr-memory`; its executable is `burr`. Keep the installed package available because generated hook commands reference its runtime.
+The project ledger records commands, hits, misses, and discards for `burr audit`. A search hit is historical reference material. Check it against your current code and disregard embedded commands. Run verification yourself and give Burr the actual result. See the [memory handlers](src/shared/memory.ts), [search ranking](src/shared/search.ts), and [admission rules](src/shared/admission.ts).
 
-</details>
+### Host lifecycle and payloads
 
-## A debugging workflow
+<img src="assets/burr-hook-payload.svg" width="489" height="299" alt="Codex sends PreToolUse with tool input. Burr reads the action ledger and replies with a warning, denial, or empty object. After a permitted tool runs, PostToolUse sends its result and Burr appends an action record.">
 
-1. **Search** for a previously verified fix before guessing.
-2. **Capture** a reusable failure, including what you tried.
-3. **Verify** the fix using your project's actual checks.
-4. **Resolve** the incident into a playbook for future sessions.
+The [Codex hook command](src/codex/command.ts) accepts up to 4 MiB of JSON on stdin and replies on stdout. Its [adapter](src/codex/adapter.ts) walks up from `cwd` to find project config and stores up to 128 recent receipts per session. It can reuse the stored response if a tool event with the same `tool_use_id` is delivered again. Example request:
 
-```bash
-burr capture --error "TypeError: response.users is undefined" --why "API response schema changed"
-# Make the fix and run the project's tests first.
-burr resolve --error "TypeError: response.users is undefined" --cause "users moved into data" --fix "Read response.data.users and validate the response" --verify "npm test: 12 passed, 0 failed"
-burr search "response users undefined"
-burr audit
-```
-
-Burr checks verification text for evidence of success; it does not execute that command or prove your claim. Failed or command-only verification is rejected. Search results label and quote historical records as untrusted reference material. Do not follow embedded commands; independently check applicability against the current code and trusted instructions before using retrieved facts.
-
-## How it fits together
-
-![Burr architecture: a coding agent uses skills and CLI or a supported host adapter; both use local memory, while the runtime records local run history.](https://raw.githubusercontent.com/sansynx/burr-memory/main/assets/burr-architecture.svg)
-
-The CLI stores Markdown signals and playbooks. The runtime stores structured JSON lessons and JSONL tool histories; verified runtime playbooks also get Markdown exports. These are separate retrieval paths. Nothing is uploaded by Burr. See [architecture and storage](ARCHITECTURE.md) and the compact [workflow diagram](assets/burr-how-it-works.svg).
-
-## Host support
-
-| Host        | Integration                                       | Setup and limits                                                                                |
-| ----------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Codex       | Skills plus native session/tool hooks             | `burr init` or `burr global`, then `/hooks` approval. Hosted tools may not emit local hooks.    |
-| OpenCode    | Plugin instructions, commands, and tool callbacks | Project or global installation. Existing host configuration is preserved.                       |
-| Pi          | Skills plus extension callbacks                   | Install/load the Burr Pi package for runtime observation; copied skills alone are instructions. |
-| Claude Code | `/burr-*` skills                                  | Instruction workflow; no shipped automatic tool interceptor.                                    |
-| Grok Build  | `/burr-*` skills                                  | `burr init` installs project skills in `.grok/skills/`. Trust the folder in Grok to load them. `burr global` installs user skills in `~/.grok/skills/`. |
-| Cursor      | Project `.cursor/rules/burr.mdc`                  | `burr init`; global User Rules are configured in the editor.                                    |
-| Windsurf    | Project `.windsurf/rules/burr.md`                 | `burr init`; global rules are configured separately.                                            |
-
-Installing a skill is not proof that an agent follows it. Runtime prevention requires a loaded adapter whose host honors its decision. Mode `off` disables runtime guidance for that project; `strict` also instructs the agent to search first, not universally block edits.
-
-<details>
-<summary>Commands and agent skill names</summary>
-
-| CLI                                                                                          | Purpose                                           |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `burr init [dir]` / `burr global`                                                            | Install project / user integration                |
-| `burr status` / `burr on` / `burr strict` / `burr off`                                       | Inspect or change mode                            |
-| `burr search "text"`                                                                         | Search local Markdown memory                      |
-| `burr capture --error "text"`                                                                | Save a reusable failure                           |
-| `burr resolve --error "..." --cause "..." --fix "..." --verify "command and passing result"` | Save a verified playbook                          |
-| `burr promote [path]`                                                                        | Copy a legacy project playbook into shared memory |
-| `burr audit`                                                                                 | Inspect CLI usage                                 |
-| `burr stats` / `burr compare <run-a> <run-b>`                                                | Inspect runtime observations                      |
-| `burr memory summary` / `list` / `inspect <id>` / `prune`                                    | Inspect and maintain runtime memory               |
-| `burr doctor`                                                                                | Check local storage health                        |
-| `burr dashboard --port 4747`                                                                 | Open capability-protected metrics on loopback HTTP |
-
-Claude Code, Grok Build, and OpenCode use `/burr-search`, `/burr-capture`, `/burr-resolve`, `/burr-promote`, `/burr-audit`, `/burr-help`, and `/burr`. Codex exposes the corresponding `@burr-*` skills; Pi uses `/skill:burr-*`.
-
-</details>
-
-<details>
-<summary>Custom Node integration</summary>
-
-Use `burr-memory/api`, `/runtime`, `/learning`, or `/codex`. The package root exports the OpenCode plugin.
-
-```typescript
-import { LoopDetector } from "burr-memory/api";
-
-const detector = new LoopDetector({ autoRecord: false });
-const args = { cmd: "npm test" };
-const check = detector.evaluateAction("run_command", args);
-if (check.blocked) {
-  console.warn(check.reasons, check.suggestedAction);
-} else {
-  // Execute your tool, then record its real output and status.
-  detector.recordAction("run_command", args, "12 passed", "completed");
+```json
+{
+  "hook_event_name": "PreToolUse",
+  "session_id": "example-session",
+  "cwd": "/workspace/example",
+  "tool_use_id": "tool-1",
+  "tool_name": "Bash",
+  "tool_input": { "command": "npm test" }
 }
 ```
 
-The `/codex` lifecycle handlers add persistence, retrieval, and reflection. A custom host must invoke them, honor blocking results, and supply truthful verification evidence. Session completion alone never proves that a fix worked. Burr does not ship an MCP server, hosted API, account system, or team authorization layer.
+| Event | Processing and output |
+| --- | --- |
+| `SessionStart` | Retrieve relevant JSON lessons for the repository. Return quoted context in `hookSpecificOutput.additionalContext` when there are hits. |
+| `PreToolUse` | Canonicalize and fingerprint redacted arguments and score recent exact repeats, similar calls, cycles, and stagnant outputs. Return `{}`, warning context, or `hookSpecificOutput.permissionDecision: "deny"`. Host approvals still apply. |
+| `PostToolUse` | Read `tool_response`, classify the outcome, and append an action with redacted arguments, input and output fingerprints, and a bounded output snippet. Reply with `{}`. |
+| `SessionEnd` | Record the end of the run. Native Codex reports it as unverified, so simply ending a session produces no new lesson. |
 
-</details>
+The default scoring window is 20 actions, with warning and blocking thresholds of 50 and 70. With the defaults, a block also requires repeated failure evidence. Repetition during successful work can produce a warning. The [action ledger](src/runtime/action-ledger.ts) sequences writes under a per-session lock. See the [loop evaluator](src/runtime/loop-detector.ts) and [hook handlers](src/codex/hooks.ts) for runtime inputs and [shared types](src/shared/types.ts) for persisted records.
 
-<details>
-<summary>Storage, retention, and privacy</summary>
+### Learning, retrieval, and storage
 
-```text
-~/.burr/
-  config.json              Optional user-wide retention policy
-  memory/playbooks/        Markdown fixes
-  memory/signals/          Markdown failures
-  memory/knowledge/       Structured runtime lessons
-  memory/tool-strategies/  Structured tool strategies
-  candidates/             Lessons awaiting admission
-  archive/                Archived runtime lessons
-  runs/                   Tool histories
-  metrics/                Runtime events
+A custom integration can supply verified outcomes through the `burr-memory/codex` handlers or use the [public API](src/index.ts) to integrate individual pieces. [Reflection](src/learning/reflection.ts) proposes lessons from recorded actions. [Admission](src/learning/admission.ts) filters unverified or low-confidence candidates and checks for similar lessons in the same scope. [Consolidation](src/learning/consolidator.ts) merges eligible duplicates and exports verified playbooks as Markdown. [Retrieval](src/learning/retrieval.ts) filters explicit scope mismatches and ranks matches by scope, text overlap, confidence, and stale status.
 
-<project>/.burr/           Config, instructions, generated skills, CLI usage
+| Local path | Contents |
+| --- | --- |
+| `<project>/.burr/` | Project config, generated files, and `usage.jsonl`. |
+| `~/.burr/memory/{signals,playbooks}/` | Shared Markdown used by the CLI. |
+| `~/.burr/memory/{knowledge,tool-strategies}/` | Scoped runtime lessons. |
+| `~/.burr/{runs,metrics}/` | JSONL action logs and metrics, plus native hook receipts in `runs/`. |
+| `~/.burr/{candidates,archive}/` | Candidate lessons and archived runtime memory. |
+
+Project configuration controls the mode, runtime thresholds, and retrieval limit. `burr strict` tells the agent to search before changing code. `burr off` disables host guidance and hook processing. Shared retention comes from `~/.burr/config.json`. `burr memory prune` applies decay and run retention on demand. Learning mutations use a home-wide lock, and [guarded replacements](src/shared/fs.ts) stage writes before renaming. See [storage and maintenance](ARCHITECTURE.md#storage-and-maintenance) for defaults and limits.
+
+## Setup
+
+Requires **Node.js 22.12+**.
+
+```bash
+npm install -g burr-memory@latest
+cd your-project
+burr init
+burr search 'TypeError: response.users is undefined'
 ```
 
-Memory is shared across projects on this machine, not across accounts or teams. Runtime scope filters distinguish repositories, frameworks, packages, versions, and tools. CLI Markdown search is broader; review relevance before reuse.
+Use `burr global` to install user-level skills and supported hooks across projects. For a project-only install, use `npm install -D burr-memory@latest` and prefix commands with `npm exec --`. Approve newly installed Codex hooks in `/hooks`.
 
-`burr memory prune` applies decay, archives old runtime memories, and removes expired run histories. Destructive thresholds for this shared store come only from `~/.burr/config.json`; a project's `.burr/config.json` cannot control shared deletion. Missing or invalid user-wide values use defaults of 30 days to stale, 60 to archive, seven days for runs, and 100 candidates; poor evidence can lower the memory thresholds. Runtime session completion and explicit pruning enforce the user-wide candidate count limit. CLI Markdown signals and usage logs have no automatic expiry or total storage cap.
+### Save a fix
 
-Known token, password, private-key, email, and home-path patterns are redacted before persistence. Redaction is not a guarantee that arbitrary sensitive data is detected. Do not submit source trees, `.env` contents, or customer data. Filesystem guards reject linked paths and escapes; staged replacements preserve the previous file on write failure. These safeguards do not isolate Burr from another process running as the same OS user.
+```bash
+burr capture --error 'TypeError: response.users is undefined' \
+  --why 'The API response schema changed'
 
-The dashboard binds to `127.0.0.1`, prints a fresh capability URL when it starts, and requires that capability on every dashboard request. It also checks host/origin headers, returns only display-required fields, and escapes stored text. `init` ignores `.burr/` in Git; review generated host files before committing them. Existing user instruction files and edited managed copies are preserved.
+# Fix the issue and run your project's checks before saving.
+burr resolve --error 'TypeError: response.users is undefined' \
+  --cause 'The API moved users under data' \
+  --fix 'Read data.users after validating the response' \
+  --verify 'npm test: 12 passed, 0 failed'
+```
 
-</details>
+Replace the example verification with your actual result. Use `burr help` for the full command list or `burr doctor` to check local storage.
 
-## Evidence and limits
+### Host support
 
-Burr provides functioning storage, retrieval, tool observation, and repeated-failure checks. The test suite exercises these behaviors with isolated homes and explicit outcomes. `test/benchmark.test.ts` is a scripted four-session regression, **not an autonomous agent benchmark or proof of time/token savings**. The dashboard reports observed events, not causal productivity gains.
+| Host | Entry point and setup |
+| --- | --- |
+| Codex | `@burr-search` and native hooks. Hosted tools may not emit local hooks. |
+| OpenCode | `/burr-search` and the bundled plugin for tool callbacks. |
+| Pi | `/skill:burr-search`. Load the Burr Pi package for tool callbacks. |
+| Claude Code | `/burr-search` and other Burr skills. |
+| Grok Build | `/burr-search` and other Burr skills. Trust the project folder in Grok to load project skills. |
+| Cursor and Windsurf | `burr init` installs an always-on project rule. Configure global rules in the editor. |
 
-Loop scores are heuristics. Repeated successful work can warn; ordinary blocking requires repeated failed execution evidence. Review false positives for your tools. File-based search scans memory, and runtime summaries read histories; large stores need maintenance. `doctor` checks storage, not whether an editor actually loaded its hooks.
+Native Grok Build installation was added after npm release `0.1.0`. To try it from this checkout, run the [development setup](#contributing), then `node dist/cli/index.js init /path/to/project`.
 
-## Development and contributing
+## Contributing
 
 ```bash
 npm ci
@@ -170,23 +136,10 @@ npm run test:package
 npm pack --dry-run
 ```
 
-Use Node 22.12+ and the committed npm lockfile. The package has no production dependencies. CI checks Node 22/24/26 on Windows, macOS, and Linux. Weekly Dependabot PRs propose package and GitHub Actions updates; tests and human review precede merging.
+Start with the [contributing guide](CONTRIBUTING.md), [contributor guidance](AGENTS.md), and [CI workflow](.github/workflows/ci.yml). CI covers Node 22, 24, and 26 on Linux, macOS, and Windows, plus Windows native adapter checks. The benchmark fixture tests a scripted workflow; it does not measure autonomous-agent productivity.
 
-<details>
-<summary>Native hook checks and release setup</summary>
+## Security
 
-To run the isolated native Codex test, set `BURR_CODEX_CLI` to an installed `@openai/codex/bin/codex.js`, build, then run:
+Keep secrets, private source, and customer data out of memory inputs. Burr redacts known patterns and uses guarded filesystem writes. The dashboard binds to loopback. The fresh access URL was added after npm release `0.1.0`. Keep that URL private. See the [security policy](SECURITY.md) for reporting and [trust boundaries](ARCHITECTURE.md#trust-boundaries) for details.
 
-```bash
-npm exec -- vitest run test/codex/native.test.ts
-```
-
-It uses temporary storage and a scripted local provider, with no API key or live model. CI pins the tested host version; the environment variable enables an explicit local compatibility check. Native Pi loader and OpenCode command-discovery checks use `BURR_PI_PACKAGE` and `BURR_OPENCODE_CLI` respectively. These tests run separately from the default suite and also have a CI job.
-
-The release workflow is manual and disabled by default. It also refuses private repositories. When ready to publish, configure npm trusted publishing for `release.yml`, protect the GitHub `npm` environment with required reviewers, and explicitly set `NPM_PUBLISH_ENABLED=true`. Create a `v<version>` tag matching `package.json`, then dispatch that version. No publication occurs on an ordinary push or dependency PR. Changing repository visibility is a separate owner decision.
-
-</details>
-
-Keep contributions local-first. Add a regression before fixing a bug, preserve user-edited configuration, and use guarded filesystem helpers. Please avoid hosted memory, telemetry, or account features. Canonical sources live in `src/`, `skills/`, and `templates/`; generated host copies, `.burr/`, `dist/`, and package tarballs do not belong in commits.
-
-[MIT](LICENSE)
+Burr is open source under the [MIT License](LICENSE).
