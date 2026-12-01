@@ -9,6 +9,7 @@ coverage/
 .agents/
 .claude/
 .cursor/
+.grok/skills/
 .pi/
 .windsurf/
 .opencode/command/

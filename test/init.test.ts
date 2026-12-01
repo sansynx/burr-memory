@@ -51,7 +51,7 @@ describe("burr init", () => {
       });
 
       for (const name of SKILLS) {
-        for (const tree of [".burr/skills", ".claude/skills", ".agents/skills", ".pi/skills"]) {
+        for (const tree of [".burr/skills", ".claude/skills", ".agents/skills", ".grok/skills", ".pi/skills"]) {
           const skill = await readFile(join(dir, tree, name, "SKILL.md"), "utf8");
           expect(skill).toContain(`name: ${name}`);
         }
@@ -89,10 +89,13 @@ describe("burr init", () => {
     await withTempDir(async (dir) => {
       await runInit(dir);
       const skill = join(dir, ".burr", "skills", "burr", "SKILL.md");
+      const grokSkill = join(dir, ".grok", "skills", "burr", "SKILL.md");
       await writeFile(skill, "# user edit\n");
+      await writeFile(grokSkill, "# Grok user edit\n");
       const second = await runInit(dir);
       expect(second.created).toEqual([]);
       expect(await readFile(skill, "utf8")).toBe("# user edit\n");
+      expect(await readFile(grokSkill, "utf8")).toBe("# Grok user edit\n");
     });
   });
 

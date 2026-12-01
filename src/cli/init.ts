@@ -140,6 +140,7 @@ export async function runInit(
       ".burr/skills",
       ".claude/skills",
       ".agents/skills",
+      ".grok/skills",
       ".pi/skills",
     ]) {
       await write(

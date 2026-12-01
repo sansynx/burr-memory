@@ -41,7 +41,8 @@ Usage:
   burr help                    this screen
 
 Hosts: OpenAI Codex, Claude Code /burr-search, OpenCode /burr-search,
-Pi /skill:burr-search. Cursor and Windsurf use the always-on rule only.
+Pi /skill:burr-search, Grok Build /burr-search. Cursor and Windsurf use the
+always-on rule only.
 `;
 
 function flag(args: string[], name: string): string | undefined {

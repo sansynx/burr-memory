@@ -42,6 +42,9 @@ describe("burr global", () => {
         expect(claude).toContain(`name: ${name}`);
         expect(agents).toBe(claude);
         expect(pi).toBe(claude);
+        expect(
+          await readFile(join(home, ".grok", "skills", name, "SKILL.md"), "utf8"),
+        ).toBe(claude);
       }
 
       const plugin = await readFile(
