@@ -10,6 +10,7 @@ import { runInit } from "./init.js";
 import { runMemoryCmd } from "./memory-cmd.js";
 import { runStats } from "./stats.js";
 import { summarizeUsage } from "../shared/ledger.js";
+import { formatSearchHitsForContext } from "../shared/search.js";
 import {
   captureSignal,
   promotePlaybook,
@@ -132,9 +133,7 @@ export async function main(argv: string[]): Promise<number> {
       console.log("miss");
       return 0;
     }
-    for (const hit of hits) {
-      console.log(`${hit.path}  [${hit.source}]\n  ${hit.excerpt}\n`);
-    }
+    console.log(formatSearchHitsForContext(hits));
     return 0;
   }
 
