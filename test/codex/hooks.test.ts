@@ -49,6 +49,49 @@ describe("OpenAI Codex Runtime Hooks", () => {
     });
   });
 
+  it("persists CLI credentials only through redacted fingerprints", async () => {
+    await withTempDir(async (home) => {
+      const first = ["synthetic", "hook", "first"].join("-");
+      const second = ["synthetic", "hook", "second"].join("-");
+
+      for (const secret of [first, second]) {
+        await handlePostToolUse(
+          {
+            sessionId: "redacted-cli-session",
+            tool: "exec",
+            args: {
+              cmd: `deploy --token ${secret} --region local`,
+              argv: ["deploy", "--api-key", secret, "--region", "local"],
+            },
+            output: {
+              message: `failed --password "${secret}" in --region local`,
+              token: secret,
+            },
+          },
+          { home },
+        );
+      }
+
+      const actions = await getSessionActions(home, "redacted-cli-session");
+      const serialized = JSON.stringify(actions);
+      expect(actions).toHaveLength(2);
+      expect(serialized).not.toContain(first);
+      expect(serialized).not.toContain(second);
+      expect(serialized).toContain("[REDACTED]");
+      expect(serialized).toContain("--region local");
+      expect(actions[0]?.normalizedArgs).toEqual({
+        argv: ["deploy", "--api-key", "[REDACTED]", "--region", "local"],
+        cmd: "deploy --token [REDACTED] --region local",
+      });
+      expect(actions[0]?.inputFingerprint).toBe(
+        actions[1]?.inputFingerprint,
+      );
+      expect(actions[0]?.outputFingerprint).toBe(
+        actions[1]?.outputFingerprint,
+      );
+    });
+  });
+
   it("does not record tool actions when the runtime is disabled", async () => {
     await withTempDir(async (root) => {
       await withTempDir(async (home) => {

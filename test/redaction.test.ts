@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { redact } from "../src/shared/redaction.js";
+import { redact, redactStructured } from "../src/shared/redaction.js";
 
 describe("redact", () => {
   it("replaces JWTs before any other use of the text", () => {
@@ -33,6 +33,29 @@ MIIBOgIBAAJBAK+fakekey
     const text = redact("password=hunter2 DATABASE_URL=postgres://u:p@h/db");
     expect(text).not.toContain("hunter2");
     expect(text).toContain("[REDACTED]");
+  });
+
+  it("redacts whitespace-delimited CLI credentials in strings and argv", () => {
+    const token = ["synthetic", "cli", "token"].join("-");
+    const password = ["synthetic", "cli", "password"].join("-");
+    const apiKey = ["synthetic", "cli", "api", "key"].join("-");
+    const value = redactStructured({
+      cmd: `deploy --token ${token} --password "${password}" --region local`,
+      argv: ["deploy", "--api-key", apiKey, "--region", "local"],
+    });
+
+    expect(JSON.stringify(value)).not.toContain(token);
+    expect(JSON.stringify(value)).not.toContain(password);
+    expect(JSON.stringify(value)).not.toContain(apiKey);
+    expect(value.cmd).toContain("--token [REDACTED]");
+    expect(value.argv).toEqual([
+      "deploy",
+      "--api-key",
+      "[REDACTED]",
+      "--region",
+      "local",
+    ]);
+    expect(value.cmd).toContain("--region local");
   });
 
   it("replaces home paths on unix and windows", () => {

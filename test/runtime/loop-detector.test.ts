@@ -81,6 +81,35 @@ describe("Loop Detector", () => {
       const out2 = fingerprintOutput("hello\nworld");
       expect(out1).toBe(out2);
     });
+
+    it("fingerprints redacted credentials while preserving ordinary distinctions", () => {
+      const first = ["synthetic", "fingerprint", "first"].join("-");
+      const second = ["synthetic", "fingerprint", "second"].join("-");
+      const firstInput = {
+        cmd: `deploy --token ${first} --region local`,
+        argv: ["deploy", "--api-key", first, "--region", "local"],
+      };
+      const secondInput = {
+        cmd: `deploy --token ${second} --region local`,
+        argv: ["deploy", "--api-key", second, "--region", "local"],
+      };
+
+      expect(fingerprintInput("exec", firstInput)).toBe(
+        fingerprintInput("exec", secondInput),
+      );
+      expect(fingerprintInput("exec", firstInput)).not.toBe(
+        fingerprintInput("exec", {
+          ...secondInput,
+          cmd: `deploy --token ${second} --region remote`,
+        }),
+      );
+      expect(fingerprintOutput(`failed --password ${first}`)).toBe(
+        fingerprintOutput(`failed --password ${second}`),
+      );
+      expect(fingerprintOutput(`failed --password ${first}`)).not.toBe(
+        fingerprintOutput(`passed --password ${second}`),
+      );
+    });
   });
 
   describe("exact repetition", () => {
