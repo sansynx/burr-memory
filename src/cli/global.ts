@@ -149,6 +149,7 @@ export async function runGlobal(
       managedSkill,
       LEGACY_SKILL_HASHES[name],
     );
+    await write(`.grok/skills/${name}/SKILL.md`, managedSkill);
     await write(
       `.pi/agent/skills/${name}/SKILL.md`,
       managedSkill,

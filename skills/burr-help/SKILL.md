@@ -19,6 +19,7 @@ Burr keeps debugging memory in ~/.burr/memory/ on this machine.
 
 Codex: @burr-search (and the other names). `burr init`/`burr global` installs native hooks; review new definitions in `/hooks`.
 Pi: /skill:burr-search (and the other names).
+Grok Build: /burr-search and other Burr skills. Trust the project folder to load local skills.
 Cursor and Windsurf: always-on rule only; no slash commands.
 
 Mode on = search before non-trivial fixes. strict = do not patch until a search ran. off = silent.

@@ -30,7 +30,7 @@ The caller is responsible for truthful verification. Burr does not execute the v
 
 ## Hosts
 
-Claude Code uses `/burr-*`, Codex uses `@burr-*`, and Pi uses `/skill:burr-*`. OpenCode loads the bundled plugin. Cursor and Windsurf receive rules. Existing user instructions and edited host files are preserved.
+Claude Code and Grok Build use `/burr-*`, Codex uses `@burr-*`, and Pi uses `/skill:burr-*`. OpenCode loads the bundled plugin. Cursor and Windsurf receive rules. Existing user instructions and edited host files are preserved.
 
 ## Runtime API
 

@@ -77,6 +77,7 @@ The CLI stores Markdown signals and playbooks. The runtime stores structured JSO
 | OpenCode    | Plugin instructions, commands, and tool callbacks | Project or global installation. Existing host configuration is preserved.                       |
 | Pi          | Skills plus extension callbacks                   | Install/load the Burr Pi package for runtime observation; copied skills alone are instructions. |
 | Claude Code | `/burr-*` skills                                  | Instruction workflow; no shipped automatic tool interceptor.                                    |
+| Grok Build  | `/burr-*` skills                                  | `burr init` installs project skills in `.grok/skills/`. Trust the folder in Grok to load them. `burr global` installs user skills in `~/.grok/skills/`. |
 | Cursor      | Project `.cursor/rules/burr.mdc`                  | `burr init`; global User Rules are configured in the editor.                                    |
 | Windsurf    | Project `.windsurf/rules/burr.md`                 | `burr init`; global rules are configured separately.                                            |
 
@@ -99,7 +100,7 @@ Installing a skill is not proof that an agent follows it. Runtime prevention req
 | `burr doctor`                                                                                | Check local storage health                        |
 | `burr dashboard --port 4747`                                                                 | Open runtime metrics on loopback HTTP             |
 
-Claude Code and OpenCode use `/burr-search`, `/burr-capture`, `/burr-resolve`, `/burr-promote`, `/burr-audit`, `/burr-help`, and `/burr`. Codex exposes the corresponding `@burr-*` skills; Pi uses `/skill:burr-*`.
+Claude Code, Grok Build, and OpenCode use `/burr-search`, `/burr-capture`, `/burr-resolve`, `/burr-promote`, `/burr-audit`, `/burr-help`, and `/burr`. Codex exposes the corresponding `@burr-*` skills; Pi uses `/skill:burr-*`.
 
 </details>
 
