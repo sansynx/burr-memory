@@ -12,10 +12,11 @@ export function isLegacyOpenCodePlugin(content: string): boolean {
   const normalized = content
     .replace(/\r\n/g, "\n")
     .replace(/^const RUNTIME_URL = .*;\n/m, "");
-  return (
-    createHash("sha256").update(normalized).digest("hex") ===
-    "3cce9efcfcfd422b9d1073a062873d7d342db928475ce133a4eda1f56bfd795c"
-  );
+  const hash = createHash("sha256").update(normalized).digest("hex");
+  return [
+    "3cce9efcfcfd422b9d1073a062873d7d342db928475ce133a4eda1f56bfd795c",
+    "d594f388fa23224183ea91b05cf71383a6b5415fe0cd4f1dd905a818615c54aa",
+  ].includes(hash);
 }
 
 export async function mergeOpenCodePlugin(

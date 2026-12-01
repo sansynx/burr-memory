@@ -281,7 +281,7 @@ email=ada@example.com path=/Users/alex/app
     });
   });
 
-  it("returns global hits before higher-scoring legacy project hits", async () => {
+  it("ranks a substantially more relevant project hit before a global hit", async () => {
     await withTempDir(async (home) => {
       await withTempDir(async (dir) => {
         const shared = join(home, ".burr", "memory", "playbooks");
@@ -296,7 +296,10 @@ email=ada@example.com path=/Users/alex/app
 
         const { hits } = await runSearch(dir, "hydration mismatch timezone UTC", { home });
 
-        expect(hits[0]?.source).toBe("global");
+        const globalHit = hits.find((hit) => hit.source === "global");
+        expect(hits[0]?.source).toBe("project");
+        expect(globalHit).toBeDefined();
+        expect(hits[0]!.score).toBeGreaterThan(globalHit!.score);
       });
     });
   });
