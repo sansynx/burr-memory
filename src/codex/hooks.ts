@@ -21,7 +21,7 @@ import {
   fingerprintOutput,
 } from "../runtime/loop-detector.js";
 import { clip } from "../shared/bounds.js";
-import { loadConfig } from "../shared/config.js";
+import { loadConfig, loadUserMemoryConfig } from "../shared/config.js";
 import { userHome } from "../shared/home.js";
 import { redact } from "../shared/redaction.js";
 import type {
@@ -400,6 +400,8 @@ export async function handleSessionEnd(
     };
   }
 
+  const userMemoryConfig = await loadUserMemoryConfig(home);
+
   const rawEndScope = (input.scope ?? { level: "global" }) as MemoryScope & {
     repo?: string;
   };
@@ -434,7 +436,7 @@ export async function handleSessionEnd(
 
   for (const candidate of reflection.candidates) {
     await saveCandidate(candidate, home);
-    await trimCandidates(home, config.memory.maxCandidates);
+    await trimCandidates(home, userMemoryConfig.maxCandidates);
     await recordMetricsEvent(
       {
         sessionId: input.sessionId,

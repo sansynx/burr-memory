@@ -9,8 +9,10 @@ import {
   handleSessionStart,
 } from "../../src/codex/hooks.js";
 import {
+  listCandidates,
   listAllMemories,
   promoteCandidate,
+  saveCandidate,
 } from "../../src/learning/consolidator.js";
 import { getSessionActions } from "../../src/runtime/action-ledger.js";
 import {
@@ -267,6 +269,64 @@ describe("OpenAI Codex Runtime Hooks", () => {
 
       const all = await listAllMemories(home);
       expect(all.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("uses user-wide candidate retention at session end", async () => {
+    await withTempDir(async (root) => {
+      await withTempDir(async (home) => {
+        for (let day = 1; day <= 2; day += 1) {
+          await saveCandidate(
+            {
+              id: `existing-candidate-${day}`,
+              type: "repository-rule",
+              statement: `Existing candidate ${day}`,
+              scope: { level: "repository", repository: "other/project" },
+              evidence: {
+                sessionId: `existing-session-${day}`,
+                observedCount: 1,
+                verified: true,
+              },
+              confidence: 0.8,
+              createdAt: `2026-09-0${day}T00:00:00Z`,
+              status: "candidate",
+            },
+            home,
+          );
+        }
+
+        await mkdir(join(root, ".burr"));
+        await writeFile(
+          join(root, ".burr", "config.json"),
+          JSON.stringify({ memory: { maxCandidates: 1 } }),
+        );
+        await writeFile(
+          join(home, ".burr", "config.json"),
+          JSON.stringify({ memory: { maxCandidates: 2 } }),
+        );
+
+        await handlePostToolUse(
+          {
+            sessionId: "shared-retention-session",
+            tool: "search",
+            args: { query: "shared retention" },
+            output: "found result",
+          },
+          { home, root },
+        );
+        await handleSessionEnd(
+          {
+            sessionId: "shared-retention-session",
+            verified: true,
+            scope: { level: "repository", repository: "current/project" },
+          },
+          { home, root },
+        );
+
+        expect((await listCandidates(home)).map(({ id }) => id)).toEqual([
+          "existing-candidate-2",
+        ]);
+      });
     });
   });
 

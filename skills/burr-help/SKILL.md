@@ -8,6 +8,7 @@ description: One-screen Burr command reference. Use when the user says /burr-hel
 Print this and stop:
 
 Burr keeps debugging memory in ~/.burr/memory/ on this machine.
+Shared retention policy is optional in ~/.burr/config.json; project config cannot delete shared data.
 
 /burr [on|strict|off] status or set mode
 /burr-search search shared memory (all your projects)

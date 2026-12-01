@@ -131,6 +131,7 @@ The `/codex` lifecycle handlers add persistence, retrieval, and reflection. A cu
 
 ```text
 ~/.burr/
+  config.json              Optional user-wide retention policy
   memory/playbooks/        Markdown fixes
   memory/signals/          Markdown failures
   memory/knowledge/       Structured runtime lessons
@@ -145,7 +146,7 @@ The `/codex` lifecycle handlers add persistence, retrieval, and reflection. A cu
 
 Memory is shared across projects on this machine, not across accounts or teams. Runtime scope filters distinguish repositories, frameworks, packages, versions, and tools. CLI Markdown search is broader; review relevance before reuse.
 
-`burr memory prune` applies decay, archives old runtime memories, and removes expired run histories. Default thresholds are 30 days to stale, 60 to archive, and seven days for runs; poor evidence can lower these thresholds. Runtime session completion and explicit pruning enforce the configured candidate count limit. CLI Markdown signals and usage logs have no automatic expiry or total storage cap.
+`burr memory prune` applies decay, archives old runtime memories, and removes expired run histories. Destructive thresholds for this shared store come only from `~/.burr/config.json`; a project's `.burr/config.json` cannot control shared deletion. Missing or invalid user-wide values use defaults of 30 days to stale, 60 to archive, seven days for runs, and 100 candidates; poor evidence can lower the memory thresholds. Runtime session completion and explicit pruning enforce the user-wide candidate count limit. CLI Markdown signals and usage logs have no automatic expiry or total storage cap.
 
 Known token, password, private-key, email, and home-path patterns are redacted before persistence. Redaction is not a guarantee that arbitrary sensitive data is detected. Do not submit source trees, `.env` contents, or customer data. Filesystem guards reject linked paths and escapes; staged replacements preserve the previous file on write failure. These safeguards do not isolate Burr from another process running as the same OS user.
 
