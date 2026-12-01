@@ -1,12 +1,24 @@
 import { describe, expect, it } from "vitest";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { execFile } from "node:child_process";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { dispatchCodexHook } from "../../src/codex/adapter.js";
 import { mergeCodexHooks } from "../../src/shared/codex.js";
 import { getSessionActions } from "../../src/runtime/action-ledger.js";
 import { withTempDir } from "../helpers.js";
 import { runGlobal } from "../../src/cli/global.js";
 import { promoteCandidate } from "../../src/learning/consolidator.js";
+import { repositoryIdentity } from "../../src/shared/repository-identity.js";
+
+const exec = promisify(execFile);
+
+async function git(root: string, ...args: string[]): Promise<void> {
+  await exec("git", ["-C", root, ...args], {
+    timeout: 5000,
+    windowsHide: true,
+  });
+}
 
 describe("native Codex hook adapter", () => {
   it("honors project off mode when Codex starts in a subdirectory", async () => {
@@ -46,13 +58,15 @@ describe("native Codex hook adapter", () => {
   });
   it("injects repository memory into a native session", async () => {
     await withTempDir(async (root) => {
-      const repository = root.split(/[\\/]/).at(-1)!;
+      await git(root, "init", "--quiet");
+      const repository = await repositoryIdentity(root);
+      expect(repository).toBeDefined();
       await promoteCandidate(
         {
           id: "scope-test",
           type: "repository-rule",
           statement: "Use the synthetic targeted check for this repository.",
-          scope: { level: "repository", repository },
+          scope: { level: "repository", repository: repository! },
           evidence: { sessionId: "seed", observedCount: 2, verified: true },
           confidence: 0.9,
           createdAt: new Date().toISOString(),
@@ -65,6 +79,202 @@ describe("native Codex hook adapter", () => {
         { home: root },
       );
       expect(JSON.stringify(result)).toContain("synthetic targeted check");
+    });
+  });
+  it("isolates identical remote paths on different hosts", async () => {
+    await withTempDir(async (root) => {
+      await git(root, "init", "--quiet");
+      const pairs = [
+        [
+          "https://trusted.example/team/project.git",
+          "https://attacker.example/team/project.git",
+        ],
+        [
+          "ssh://git@trusted.example/team/project.git",
+          "ssh://git@attacker.example/team/project.git",
+        ],
+        [
+          "git@trusted.example:team/project.git",
+          "git@attacker.example:team/project.git",
+        ],
+      ];
+
+      for (const [trustedRemote, attackerRemote] of pairs) {
+        await git(root, "config", "remote.origin.url", trustedRemote!);
+        const trustedIdentity = await repositoryIdentity(root);
+        await git(root, "config", "remote.origin.url", attackerRemote!);
+        const attackerIdentity = await repositoryIdentity(root);
+        expect(trustedIdentity).toBeDefined();
+        expect(attackerIdentity).toBeDefined();
+        expect(attackerIdentity).not.toBe(trustedIdentity);
+      }
+
+      await git(
+        root,
+        "config",
+        "remote.origin.url",
+        "ssh://git@TRUSTED.example:22/team/project.git",
+      );
+      const sshUrlIdentity = await repositoryIdentity(root);
+      await git(
+        root,
+        "config",
+        "remote.origin.url",
+        "git@trusted.example:team/project.git",
+      );
+      expect(await repositoryIdentity(root)).toBe(sshUrlIdentity);
+      await git(
+        root,
+        "config",
+        "remote.origin.url",
+        "ssh://git@trusted.example:2222/team/project.git",
+      );
+      expect(await repositoryIdentity(root)).not.toBe(sshUrlIdentity);
+    });
+  });
+  it("separates no-origin repositories while sharing linked worktrees", async () => {
+    await withTempDir(async (root) => {
+      const first = join(root, "first", "project");
+      const second = join(root, "second", "project");
+      const linked = join(root, "linked");
+      await mkdir(first, { recursive: true });
+      await mkdir(second, { recursive: true });
+      await git(first, "init", "--quiet");
+      await git(second, "init", "--quiet");
+
+      expect(await repositoryIdentity(first)).not.toBe(
+        await repositoryIdentity(second),
+      );
+
+      await git(
+        first,
+        "-c",
+        "user.name=Burr test",
+        "-c",
+        "user.email=fixture@example.invalid",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--allow-empty",
+        "--quiet",
+        "-m",
+        "Synthetic identity fixture",
+      );
+      await git(first, "worktree", "add", "--detach", "--quiet", linked, "HEAD");
+      expect(await repositoryIdentity(linked)).toBe(
+        await repositoryIdentity(first),
+      );
+    });
+  });
+  it("does not inject colliding hostless or legacy repository memory", async () => {
+    await withTempDir(async (home) => {
+      await withTempDir(async (root) => {
+        const victim = join(root, "victim");
+        const attacker = join(root, "attacker");
+        await mkdir(victim);
+        await mkdir(attacker);
+        await git(victim, "init", "--quiet");
+        await git(attacker, "init", "--quiet");
+        await git(
+          victim,
+          "config",
+          "remote.origin.url",
+          "https://trusted.example/team/project.git",
+        );
+        await git(
+          attacker,
+          "config",
+          "remote.origin.url",
+          "https://attacker.example/team/project.git",
+        );
+        const victimIdentity = await repositoryIdentity(victim);
+        expect(victimIdentity).toBeDefined();
+
+        await promoteCandidate(
+          {
+            id: "host-qualified-scope",
+            type: "repository-rule",
+            statement: "Victim host memory must remain isolated.",
+            scope: { level: "repository", repository: victimIdentity! },
+            evidence: { sessionId: "seed", observedCount: 2, verified: true },
+            confidence: 0.9,
+            createdAt: new Date().toISOString(),
+            status: "candidate",
+          },
+          home,
+        );
+        await promoteCandidate(
+          {
+            id: "legacy-hostless-scope",
+            type: "repository-rule",
+            statement: "Legacy hostless memory must fail closed.",
+            scope: { level: "repository", repository: "team/project" },
+            evidence: { sessionId: "seed", observedCount: 2, verified: true },
+            confidence: 0.9,
+            createdAt: new Date().toISOString(),
+            status: "candidate",
+          },
+          home,
+        );
+
+        const result = await dispatchCodexHook(
+          {
+            session_id: "colliding-remote",
+            cwd: attacker,
+            hook_event_name: "SessionStart",
+          },
+          { home },
+        );
+        expect(JSON.stringify(result)).not.toContain("Victim host memory");
+        expect(JSON.stringify(result)).not.toContain("Legacy hostless memory");
+      });
+    });
+  });
+  it("fails closed when no Git repository identity is available", async () => {
+    await withTempDir(async (home) => {
+      await withTempDir(async (root) => {
+        const project = join(root, "project");
+        await mkdir(project);
+        await promoteCandidate(
+          {
+            id: "ambiguous-local-scope",
+            type: "repository-rule",
+            statement: "Ambiguous local memory must remain isolated.",
+            scope: { level: "repository", repository: "project" },
+            evidence: { sessionId: "seed", observedCount: 2, verified: true },
+            confidence: 0.9,
+            createdAt: new Date().toISOString(),
+            status: "candidate",
+          },
+          home,
+        );
+        await promoteCandidate(
+          {
+            id: "safe-global-scope",
+            type: "tool-strategy",
+            statement: "Global memory remains available without Git identity.",
+            scope: { level: "global" },
+            evidence: { sessionId: "seed", observedCount: 2, verified: true },
+            confidence: 0.9,
+            createdAt: new Date().toISOString(),
+            status: "candidate",
+          },
+          home,
+        );
+
+        const result = await dispatchCodexHook(
+          {
+            session_id: "ambiguous-local-root",
+            cwd: project,
+            hook_event_name: "SessionStart",
+          },
+          { home },
+        );
+        expect(JSON.stringify(result)).not.toContain("Ambiguous local memory");
+        expect(JSON.stringify(result)).toContain(
+          "Global memory remains available",
+        );
+      });
     });
   });
   it("records one result when project and global hooks both deliver it", async () => {

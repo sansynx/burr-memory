@@ -66,6 +66,15 @@ export async function retrieveRelevantMemories(
       query.scope?.repository || (query.scope as { repo?: string })?.repo;
     const itemRepo =
       item.scope.repository || (item.scope as { repo?: string })?.repo;
+    if (
+      query.scope?.level === "repository" &&
+      !queryRepo &&
+      (item.scope.level === "repository" || itemRepo)
+    ) {
+      // An ambiguous repository query must not inherit repository-scoped data.
+      continue;
+    }
+    if (queryRepo && item.scope.level === "repository" && !itemRepo) continue;
     if (queryRepo && itemRepo) {
       if (queryRepo.toLowerCase() === itemRepo.toLowerCase()) {
         score += 40;
