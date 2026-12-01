@@ -1,6 +1,19 @@
 import { TEXT_LIMIT, clip } from "./bounds.js";
 
+const SENSITIVE_CLI_OPTION = String.raw`--(?:[a-z0-9]+[-_])*(?:secret|token|password|passwd|authorization|api[-_]?key|private[-_]?key)(?:[-_][a-z0-9]+)*`;
+const SENSITIVE_CLI_OPTION_ONLY = new RegExp(
+  `^${SENSITIVE_CLI_OPTION}$`,
+  "i",
+);
+
 const PATTERNS: Array<[RegExp, string]> = [
+  [
+    new RegExp(
+      String.raw`(^|\s)(${SENSITIVE_CLI_OPTION})(\s*=\s*|\s+)(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^\s;&|]+)`,
+      "gi",
+    ),
+    "$1$2$3[REDACTED]",
+  ],
   [
     /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g,
     "[REDACTED]",
@@ -55,7 +68,22 @@ export function redact(text: string): string {
 
 export function redactStructured<T>(value: T): T {
   if (typeof value === "string") return redact(value) as T;
-  if (Array.isArray(value)) return value.map(redactStructured) as T;
+  if (Array.isArray(value)) {
+    let redactNext = false;
+    return value.map((nested) => {
+      if (redactNext) {
+        redactNext = false;
+        return "[REDACTED]";
+      }
+      if (
+        typeof nested === "string" &&
+        SENSITIVE_CLI_OPTION_ONLY.test(nested.trim())
+      ) {
+        redactNext = true;
+      }
+      return redactStructured(nested);
+    }) as T;
+  }
   if (value && typeof value === "object") {
     return Object.fromEntries(
       Object.entries(value).map(([key, nested]) => [

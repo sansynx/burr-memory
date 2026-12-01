@@ -23,7 +23,7 @@ import {
 import { clip } from "../shared/bounds.js";
 import { loadConfig } from "../shared/config.js";
 import { userHome } from "../shared/home.js";
-import { redact } from "../shared/redaction.js";
+import { redactStructured } from "../shared/redaction.js";
 import type {
   CandidateLesson,
   LoopDetectionResult,
@@ -112,7 +112,7 @@ export async function handlePreToolUse(
     return { allow: true };
   }
 
-  const normalizedArgs = canonicalize(input.args);
+  const normalizedArgs = canonicalize(redactStructured(input.args));
   const inputFp = fingerprintInput(input.tool, normalizedArgs);
   const recentActions = await getSessionActions(home, input.sessionId);
 
@@ -207,15 +207,14 @@ export async function handlePostToolUse(
   if (config.mode === "off" || !config.runtime.enabled) {
     return { success: true, stagnationDetected: false, outputFingerprint: "" };
   }
-  const normalizedArgs = canonicalize(input.args);
+  const normalizedArgs = canonicalize(redactStructured(input.args));
   const inputFp = fingerprintInput(input.tool, normalizedArgs);
   const outputFp = fingerprintOutput(input.output);
+  const redactedOutput = redactStructured(input.output);
   const redactedSnippet = clip(
-    redact(
-      typeof input.output === "string"
-        ? input.output
-        : JSON.stringify(input.output),
-    ),
+    typeof redactedOutput === "string"
+      ? redactedOutput
+      : (JSON.stringify(redactedOutput) ?? ""),
     1000,
   );
 
