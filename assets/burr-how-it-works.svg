@@ -1,54 +1,47 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  viewBox="0 0 1200 280"
-  role="img"
-  aria-labelledby="title desc"
->
-  <title id="title">From failure to reusable fix</title>
-  <desc id="desc">
-    Search previous fixes. Capture useful failure evidence. Verify with your
-    actual tests. Save a playbook.
-  </desc>
-  <rect width="100%" height="100%" fill="#000000" />
-  <defs>
-    <marker
-      id="arrow"
-      markerWidth="8"
-      markerHeight="8"
-      refX="7"
-      refY="4"
-      orient="auto"
-    >
-      <path d="M1 1 L7 4 L1 7" fill="none" stroke="#b0b0b8" />
-    </marker>
-  </defs>
-  <g font-family="Arial, sans-serif" fill="#ffffff">
-    <line x1="0" y1="32" x2="256" y2="32" stroke="#3a3a3f" />
-    <text x="0" y="68" font-size="12" fill="#b0b0b8">01</text>
-    <text x="0" y="124" font-size="28" letter-spacing="1">SEARCH</text>
-    <text x="0" y="160" font-size="16" fill="#d0d0d5">
-      Find a relevant fix.
-    </text>
-    <path d="M260 120 H284" stroke="#b0b0b8" marker-end="url(#arrow)" />
-    <line x1="304" y1="32" x2="560" y2="32" stroke="#3a3a3f" />
-    <text x="304" y="68" font-size="12" fill="#b0b0b8">02</text>
-    <text x="304" y="124" font-size="28" letter-spacing="1">CAPTURE</text>
-    <text x="304" y="160" font-size="16" fill="#d0d0d5">
-      Keep the failure evidence.
-    </text>
-    <path d="M564 120 H588" stroke="#b0b0b8" marker-end="url(#arrow)" />
-    <line x1="608" y1="32" x2="864" y2="32" stroke="#3a3a3f" />
-    <text x="608" y="68" font-size="12" fill="#b0b0b8">03</text>
-    <text x="608" y="124" font-size="28" letter-spacing="1">VERIFY</text>
-    <text x="608" y="160" font-size="16" fill="#d0d0d5">
-      Run your real checks.
-    </text>
-    <path d="M868 120 H892" stroke="#b0b0b8" marker-end="url(#arrow)" />
-    <line x1="912" y1="32" x2="1168" y2="32" stroke="#3a3a3f" />
-    <text x="912" y="68" font-size="12" fill="#b0b0b8">04</text>
-    <text x="912" y="124" font-size="28" letter-spacing="1">SAVE</text>
-    <text x="912" y="160" font-size="16" fill="#d0d0d5">
-      Write a reusable playbook.
-    </text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 469 76" width="469" height="76" role="img" aria-labelledby="title desc" fill="#f4eee7" font-family="Arial, sans-serif" font-size="16" font-weight="600">
+<title id="title">Burr debugging workflow</title>
+<desc id="desc">Search previous fixes, capture useful failure evidence, verify the fix with your own checks, and save it as a playbook.</desc>
+<metadata>Generated with Obsidian Pele 1.13.0.
+---
+config:
+  flowchart:
+    rankSpacing: 30
+---
+flowchart LR
+  search["Search"] --&gt; capture["Capture"] --&gt; verify["Verify"] --&gt; resolve["Resolve"]
+  classDef saved fill:#24160f,stroke:#fa8951,color:#ffd3bc
+  class resolve saved</metadata>
+<rect x="0.5" y="0.5" width="468" height="75" rx="10" fill="#000000" stroke="#414141"/>
+<g class="pele-edges" fill="none" stroke="#b0a9a3" stroke-linecap="round">
+<g class="pele-edge" data-id="L_search_capture_0">
+<path d="M100.69,38L123.69,38"/>
+<path class="pele-marker" d="M130.69,38L122.69,41.36L122.69,34.64Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_capture_verify_0">
+<path d="M223.6,38L246.6,38"/>
+<path class="pele-marker" d="M253.6,38L245.6,41.36L245.6,34.64Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_verify_resolve_0">
+<path d="M330.5,38L353.5,38"/>
+<path class="pele-marker" d="M360.5,38L352.5,41.36L352.5,34.64Z" fill="#b0a9a3" stroke="none"/>
+</g>
+</g>
+<g class="pele-nodes">
+<g class="pele-node pele-shape-rect" data-id="search" transform="translate(57.34,38)">
+<rect x="-43.34" y="-24" width="86.69" height="48" fill="#171717" stroke="#55514e" rx="6"/>
+<text class="pele-label" x="0" y="5.6" text-anchor="middle">Search</text>
+</g>
+<g class="pele-node pele-shape-rect" data-id="capture" transform="translate(177.14,38)">
+<rect x="-46.46" y="-24" width="92.91" height="48" fill="#171717" stroke="#55514e" rx="6"/>
+<text class="pele-label" x="0" y="5.6" text-anchor="middle">Capture</text>
+</g>
+<g class="pele-node pele-shape-rect" data-id="verify" transform="translate(292.05,38)">
+<rect x="-38.45" y="-24" width="76.9" height="48" fill="#171717" stroke="#55514e" rx="6"/>
+<text class="pele-label" x="0" y="5.6" text-anchor="middle">Verify</text>
+</g>
+<g class="pele-node pele-shape-rect saved" data-id="resolve" transform="translate(407.39,38)">
+<rect x="-46.9" y="-24" width="93.79" height="48" fill="#24160f" stroke="#fa8951" rx="6"/>
+<text class="pele-label" fill="#ffd3bc" x="0" y="5.6" text-anchor="middle">Resolve</text>
+</g>
+</g>
 </svg>

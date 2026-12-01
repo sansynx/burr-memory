@@ -90,25 +90,20 @@ describe("canonical package files", () => {
     expect(architecture).toContain("~/.burr/runs/");
   });
 
-  it("keeps workflow connectors between the stage columns", async () => {
+  it("connects each stage of the workflow in order", async () => {
     const root = findPackageRoot();
     const svg = await readFile(
       join(root, "assets", "burr-how-it-works.svg"),
       "utf8",
     );
-    const columns = [
-      ...svg.matchAll(/<line\s+x1="(\d+)"\s+y1="\d+"\s+x2="(\d+)"/g),
-    ].map((match) => ({ start: Number(match[1]), end: Number(match[2]) }));
-    const connectors = [...svg.matchAll(/<path\s+d="M(\d+) \d+ H(\d+)"/g)].map(
-      (match) => ({ start: Number(match[1]), end: Number(match[2]) }),
-    );
-    expect(columns.length).toBeGreaterThan(1);
-    expect(connectors).toHaveLength(columns.length - 1);
-    for (const [index, connector] of connectors.entries()) {
-      expect(connector.start).toBeGreaterThan(columns[index].end);
-      expect(connector.end).toBeLessThan(columns[index + 1].start);
-      expect(connector.end).toBeGreaterThan(connector.start);
-    }
+    const steps = [...svg.matchAll(/class="pele-edge" data-id="L_([a-z]+)_([a-z]+)_\d+"/g)]
+      .map(([, from, to]) => [from, to]);
+    expect(steps).toEqual([
+      ["search", "capture"],
+      ["capture", "verify"],
+      ["verify", "resolve"],
+    ]);
+    expect(svg.match(/class="pele-marker"/g)).toHaveLength(steps.length);
   });
   it("gives each architecture connection its own arrowhead", async () => {
     const svg = await readFile(
