@@ -10,6 +10,8 @@ fix. The current project's `.burr/` holds config, usage, and host copies only.
 
 Read `.burr/config.json`. Mode is `on` (default), `strict`, or `off`.
 If `off`, do nothing Burr-related.
+Shared-store retention comes only from `~/.burr/config.json`; never apply a
+project's retention settings to shared memories, candidates, or run history.
 
 Codex: `burr init` or `burr global` registers native session and tool hooks.
 Review new definitions in `/hooks`; do not bypass the host trust review.

@@ -26,6 +26,7 @@ Runtime JSON memories and CLI Markdown playbooks have separate retrieval paths. 
 
 ```text
 ~/.burr/
+  config.json             optional user-wide retention policy
   memory/playbooks/       CLI Markdown playbooks and exported runtime playbooks
   memory/signals/         reusable CLI failure signals
   memory/knowledge/      runtime knowledge, playbook records, repository rules, and avoid lessons
@@ -36,7 +37,7 @@ Runtime JSON memories and CLI Markdown playbooks have separate retrieval paths. 
   metrics/               runtime event ledger
 ```
 
-`burr memory prune` explicitly applies decay and run retention. Defaults are 30 days to stale, 60 days to archive, and seven days for runs. There is no background pruning service or fixed 12 KB total storage guarantee.
+`burr memory prune` explicitly applies decay and run retention. Shared-store lifecycle settings are loaded from `~/.burr/config.json`, never from a project's `.burr/config.json`; missing or invalid values use defaults of 30 days to stale, 60 days to archive, seven days for runs, and 100 candidates. Session completion uses the same user-wide candidate limit. There is no background pruning service or fixed 12 KB total storage guarantee.
 
 ## Trust boundaries
 
