@@ -1,155 +1,81 @@
-<svg
-  xmlns="http://www.w3.org/2000/svg"
-  viewBox="0 0 760 620"
-  role="img"
-  aria-labelledby="title desc"
->
-  <title id="title">Burr shared local memory architecture</title>
-  <desc id="desc">
-    Skills and CLI search and save Markdown signals and playbooks. The loaded
-    host adapter and runtime retrieve and learn from JSON lessons. Both stores
-    belong to shared memory on this machine. Runtime playbooks export to
-    Markdown. The runtime separately records run history. Project .burr stores
-    configuration and usage.
-  </desc>
-  <defs>
-    <marker
-      id="arrow"
-      markerWidth="10"
-      markerHeight="10"
-      refX="8"
-      refY="5"
-      orient="auto-start-reverse"
-      markerUnits="userSpaceOnUse"
-    >
-      <path d="M1 1 L8 5 L1 9" fill="none" stroke="#ffffff" stroke-width="2" />
-    </marker>
-  </defs>
-  <rect width="760" height="620" fill="#000000" />
-  <g font-family="Arial, sans-serif" fill="#ffffff">
-    <rect
-      x="20"
-      y="204"
-      width="680"
-      height="240"
-      rx="8"
-      fill="#0a0a0a"
-      stroke="#888888"
-    />
-    <text x="208" y="234" font-size="22" font-weight="700">
-      Shared local memory
-    </text>
-    <text x="208" y="258" font-size="16" fill="#d0d0d5">~/.burr/memory/</text>
-    <path
-      d="M160 112 V284"
-      fill="none"
-      stroke="#ffffff"
-      stroke-width="2"
-      marker-start="url(#arrow)"
-      marker-end="url(#arrow)"
-    />
-    <path
-      d="M548 112 V284"
-      fill="none"
-      stroke="#ffffff"
-      stroke-width="2"
-      marker-start="url(#arrow)"
-      marker-end="url(#arrow)"
-    />
-    <path
-      d="M700 68 H720 Q728 68 728 76 V476 Q728 484 720 484 H568 Q560 484 560 492 V512"
-      fill="none"
-      stroke="#ffffff"
-      stroke-width="2"
-      marker-end="url(#arrow)"
-    />
-    <path
-      d="M416 340 H372 Q364 340 364 348 V400 Q364 408 356 408 H188 Q180 408 180 400 V372"
-      fill="none"
-      stroke="#ffffff"
-      stroke-width="2"
-      marker-end="url(#arrow)"
-    />
-    <rect
-      x="20"
-      y="24"
-      width="280"
-      height="88"
-      rx="6"
-      fill="#141414"
-      stroke="#888888"
-    />
-    <text x="40" y="60" font-size="22" font-weight="700">Skills + CLI</text>
-    <text x="40" y="88" font-size="17" fill="#d0d0d5">
-      Commands your agent calls
-    </text>
-    <rect
-      x="420"
-      y="24"
-      width="280"
-      height="88"
-      rx="6"
-      fill="#141414"
-      stroke="#888888"
-    />
-    <text x="440" y="60" font-size="22" font-weight="700">
-      Host adapter + runtime
-    </text>
-    <text x="440" y="88" font-size="17" fill="#d0d0d5">
-      Loaded in a supported agent
-    </text>
-    <rect x="184" y="146" width="140" height="28" fill="#000000" />
-    <text x="188" y="166" font-size="16">Search / save</text>
-    <rect x="566" y="146" width="142" height="28" fill="#000000" />
-    <text x="572" y="166" font-size="16">Retrieve / learn</text>
-    <rect
-      x="44"
-      y="284"
-      width="268"
-      height="88"
-      rx="4"
-      fill="#141414"
-      stroke="#ffffff"
-    />
-    <text x="64" y="320" font-size="22" font-weight="700">Markdown memory</text>
-    <text x="64" y="348" font-size="17" fill="#d0d0d5">
-      Signals + verified playbooks
-    </text>
-    <rect
-      x="416"
-      y="284"
-      width="260"
-      height="88"
-      rx="4"
-      fill="#141414"
-      stroke="#ffffff"
-    />
-    <text x="436" y="320" font-size="22" font-weight="700">
-      Runtime lessons
-    </text>
-    <text x="436" y="348" font-size="17" fill="#d0d0d5">
-      Structured JSON knowledge
-    </text>
-    <text x="392" y="414" font-size="16" fill="#d0d0d5">
-      Verified playbook export
-    </text>
-    <text x="580" y="472" font-size="16" fill="#d0d0d5">Records outcomes</text>
-    <rect
-      x="420"
-      y="512"
-      width="280"
-      height="84"
-      rx="6"
-      fill="#141414"
-      stroke="#888888"
-    />
-    <text x="440" y="548" font-size="22" font-weight="700">
-      Local run history
-    </text>
-    <text x="440" y="576" font-size="17" fill="#d0d0d5">~/.burr/runs/</text>
-    <text x="20" y="548" font-size="20" font-weight="700">Project .burr/</text>
-    <text x="20" y="576" font-size="17" fill="#d0d0d5">
-      Configuration + usage
-    </text>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 668 237" width="668" height="237" role="img" aria-labelledby="title desc" fill="#f4eee7" font-family="Arial, sans-serif" font-size="15">
+<title id="title">Burr system architecture</title>
+<desc id="desc">A developer or agent uses skills and the CLI for Markdown memory and project usage, or an optional host adapter for scoped JSON lessons and run logs.</desc>
+<metadata>Generated with Obsidian Pele 1.13.0.
+---
+config:
+  flowchart:
+    rankSpacing: 22
+    nodeSpacing: 16
+---
+flowchart TB
+  actor["Developer or coding agent"] --&gt; cli["Skills and CLI"]
+  actor --&gt; runtime["Host adapter and runtime"]
+  cli --&gt; markdown[("Markdown memory")]
+  cli --&gt; usage[("Project usage")]
+  runtime --&gt; structured[("JSON lessons")]
+  runtime --&gt; runs[("Run and metric logs")]
+  classDef store fill:#24160f,stroke:#fa8951,color:#ffd3bc
+  class markdown,structured store</metadata>
+<rect x="0.5" y="0.5" width="667" height="236" rx="10" fill="#000000" stroke="#414141"/>
+<g class="pele-edges" fill="none" stroke="#b0a9a3" stroke-linecap="round">
+<g class="pele-edge" data-id="L_actor_cli_0">
+<path d="M278.39,61C278.39,65.97 176.56,67.28 176.56,72.25L176.56,76"/>
+<path class="pele-marker" d="M176.56,83L173.2,75L179.92,75Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_actor_runtime_0">
+<path d="M386.31,61C386.31,66.09 485.84,67.16 485.84,72.25L485.84,76"/>
+<path class="pele-marker" d="M485.84,83L482.48,75L489.2,75Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_cli_markdown_0">
+<path d="M164.72,130C164.72,135.63 95.76,135.63 95.76,141.25L95.76,145"/>
+<path class="pele-marker" d="M95.76,152L92.4,144L99.12,144Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_cli_usage_0">
+<path d="M188.41,130C188.41,135.63 257.37,135.63 257.37,141.25L257.37,145"/>
+<path class="pele-marker" d="M257.37,152L254.01,144L260.73,144Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_runtime_structured_0">
+<path d="M402.74,130L402.74,145"/>
+<path class="pele-marker" d="M402.74,152L399.38,144L406.1,144Z" fill="#b0a9a3" stroke="none"/>
+</g>
+<g class="pele-edge" data-id="L_runtime_runs_0">
+<path d="M568.94,130L568.94,145"/>
+<path class="pele-marker" d="M568.94,152L565.58,144L572.3,144Z" fill="#b0a9a3" stroke="none"/>
+</g>
+</g>
+<g class="pele-nodes">
+<g class="pele-node pele-shape-rect" data-id="actor" transform="translate(332.35,37.5)">
+<rect x="-105.96" y="-23.5" width="211.92" height="47" fill="#171717" stroke="#55514e" rx="6"/>
+<text class="pele-label" x="0" y="5.25" text-anchor="middle">Developer or coding agent</text>
+</g>
+<g class="pele-node pele-shape-rect" data-id="cli" transform="translate(176.56,106.5)">
+<rect x="-63.85" y="-23.5" width="127.7" height="47" fill="#171717" stroke="#55514e" rx="6"/>
+<text class="pele-label" x="0" y="5.25" text-anchor="middle">Skills and CLI</text>
+</g>
+<g class="pele-node pele-shape-rect" data-id="runtime" transform="translate(485.84,106.5)">
+<rect x="-102.62" y="-23.5" width="205.25" height="47" fill="#171717" stroke="#55514e" rx="6"/>
+<text class="pele-label" x="0" y="5.25" text-anchor="middle">Host adapter and runtime</text>
+</g>
+<g class="pele-node pele-shape-cyl store" data-id="markdown" transform="translate(95.76,187.18)">
+<path d="M-81.76,-23.5A81.76,11.68 0 0 1 81.76,-23.5V23.5A81.76,11.68 0 0 1 -81.76,23.5Z" fill="#24160f" stroke="#fa8951"/>
+<path d="M-81.76,-23.5A81.76,11.68 0 0 0 81.76,-23.5" fill="none" stroke="#fa8951"/>
+<text class="pele-label" x="0" y="11.09" text-anchor="middle" fill="#ffd3bc">Markdown memory</text>
+</g>
+<g class="pele-node pele-shape-cyl" data-id="usage" transform="translate(257.37,184.62)">
+<path d="M-63.85,-23.5A63.86,9.12 0 0 1 63.86,-23.5V23.5A63.86,9.12 0 0 1 -63.85,23.5Z" fill="#171717" stroke="#55514e"/>
+<path d="M-63.85,-23.5A63.86,9.12 0 0 0 63.86,-23.5" fill="none" stroke="#55514e"/>
+<text class="pele-label" x="0" y="9.81" text-anchor="middle">Project usage</text>
+</g>
+<g class="pele-node pele-shape-cyl store" data-id="structured" transform="translate(402.74,184.86)">
+<path d="M-65.51,-23.5A65.51,9.36 0 0 1 65.51,-23.5V23.5A65.51,9.36 0 0 1 -65.51,23.5Z" fill="#24160f" stroke="#fa8951"/>
+<path d="M-65.51,-23.5A65.51,9.36 0 0 0 65.51,-23.5" fill="none" stroke="#fa8951"/>
+<text class="pele-label" x="0" y="9.93" text-anchor="middle" fill="#ffd3bc">JSON lessons</text>
+</g>
+<g class="pele-node pele-shape-cyl" data-id="runs" transform="translate(568.94,187.5)">
+<path d="M-84.69,-23.5A84.69,12 0 0 1 84.69,-23.5V23.5A84.69,12 0 0 1 -84.69,23.5Z" fill="#171717" stroke="#55514e"/>
+<path d="M-84.69,-23.5A84.69,12 0 0 0 84.69,-23.5" fill="none" stroke="#55514e"/>
+<text class="pele-label" x="0" y="11.25" text-anchor="middle">Run and metric logs</text>
+</g>
+</g>
 </svg>

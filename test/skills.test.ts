@@ -71,9 +71,13 @@ describe("canonical package files", () => {
     expect(svg).not.toMatch(/>burr</);
   });
 
-  it("ships accessible, standalone architecture and workflow SVGs", async () => {
+  it("ships accessible, standalone diagrams", async () => {
     const root = findPackageRoot();
-    for (const name of ["burr-how-it-works.svg", "burr-architecture.svg"]) {
+    for (const name of [
+      "burr-how-it-works.svg",
+      "burr-architecture.svg",
+      "burr-hook-payload.svg",
+    ]) {
       const svg = await readFile(join(root, "assets", name), "utf8");
       expect(svg).toMatch(/<svg\s+xmlns="http:\/\/www.w3.org\/2000\/svg"/);
       expect(svg).toContain("</svg>");
@@ -82,15 +86,9 @@ describe("canonical package files", () => {
       expect(svg).toMatch(/<desc[^>]*>[\s\S]+?<\/desc>/);
       expect(svg).not.toMatch(/<script|<foreignObject|href="https?:/i);
     }
-    const architecture = await readFile(
-      join(root, "assets", "burr-architecture.svg"),
-      "utf8",
-    );
-    expect(architecture).toContain("~/.burr/memory/");
-    expect(architecture).toContain("~/.burr/runs/");
   });
 
-  it("connects each stage of the workflow in order", async () => {
+  it("connects each CLI operation to its own processing step and result", async () => {
     const root = findPackageRoot();
     const svg = await readFile(
       join(root, "assets", "burr-how-it-works.svg"),
@@ -99,24 +97,30 @@ describe("canonical package files", () => {
     const steps = [...svg.matchAll(/class="pele-edge" data-id="L_([a-z]+)_([a-z]+)_\d+"/g)]
       .map(([, from, to]) => [from, to]);
     expect(steps).toEqual([
-      ["search", "capture"],
-      ["capture", "verify"],
-      ["verify", "resolve"],
+      ["query", "rank"],
+      ["rank", "hits"],
+      ["capture", "gate"],
+      ["gate", "signal"],
+      ["resolve", "verify"],
+      ["verify", "playbook"],
     ]);
     expect(svg.match(/class="pele-marker"/g)).toHaveLength(steps.length);
   });
-  it("gives each architecture connection its own arrowhead", async () => {
+  it("shows separate CLI and runtime paths with directional connections", async () => {
     const svg = await readFile(
       join(findPackageRoot(), "assets", "burr-architecture.svg"),
       "utf8",
     );
-    const arrows = [
-      ...svg.matchAll(/<path\b[^>]*marker-end="url\(#arrow\)"[^>]*>/g),
-    ];
-    expect(arrows.length).toBeGreaterThan(0);
-    for (const [path] of arrows) {
-      const d = path.match(/\bd="([^"]+)"/)?.[1] ?? "";
-      expect(d.match(/[Mm]/g)).toHaveLength(1);
-    }
+    const edges = [...svg.matchAll(/class="pele-edge" data-id="L_([a-z]+)_([a-z]+)_\d+"/g)]
+      .map(([, from, to]) => [from, to]);
+    expect(edges).toEqual([
+      ["actor", "cli"],
+      ["actor", "runtime"],
+      ["cli", "markdown"],
+      ["cli", "usage"],
+      ["runtime", "structured"],
+      ["runtime", "runs"],
+    ]);
+    expect(svg.match(/class="pele-marker"/g)).toHaveLength(edges.length);
   });
 });
