@@ -17,6 +17,7 @@ import {
   recordAction,
   runFilePath,
 } from "../../src/runtime/action-ledger.js";
+import { withInsideLock } from "../../src/shared/fs.js";
 import { withTempDir } from "../helpers.js";
 
 describe("Action Ledger", () => {
@@ -314,6 +315,36 @@ describe("Action Ledger", () => {
       });
     });
   });
+  it.each([
+    ["action ledger", "active.jsonl"],
+    ["hook receipt", "active.hooks.json"],
+  ])(
+    "does not prune a refreshed %s while its writer lock is held",
+    async (_label, filename) => {
+      await withTempDir(async (home) => {
+        const runsDir = join(home, ".burr", "runs");
+        const path = join(runsDir, filename);
+        await mkdir(runsDir, { recursive: true });
+        await writeFile(path, "stale\n");
+        await utimes(path, 0, 0);
+
+        let pruning!: Promise<number>;
+        let pruningSettled = false;
+        await withInsideLock(home, `${path}.lock`, async () => {
+          pruning = cleanOldRuns(home, 7);
+          void pruning.then(() => {
+            pruningSettled = true;
+          });
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          expect(pruningSettled).toBe(false);
+          await writeFile(path, "fresh\n");
+        });
+
+        expect(await pruning).toBe(0);
+        expect(await readFile(path, "utf8")).toBe("fresh\n");
+      });
+    },
+  );
   it("records actions, auto-increments sequence, and computes fingerprints", async () => {
     await withTempDir(async (home) => {
       const a1 = await recordAction(home, {

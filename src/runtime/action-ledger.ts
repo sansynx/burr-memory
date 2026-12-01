@@ -360,11 +360,13 @@ export async function cleanOldRuns(
       ) {
         const full = join(dir, entry.name);
         try {
-          const st = await stat(full);
-          if (now - st.mtimeMs > maxAgeMs) {
-            await removeInside(resolvedHome, full);
-            deleted += 1;
-          }
+          await withInsideLock(resolvedHome, `${full}.lock`, async () => {
+            const st = await stat(full);
+            if (now - st.mtimeMs > maxAgeMs) {
+              await removeInside(resolvedHome, full);
+              deleted += 1;
+            }
+          });
         } catch {
           // ignore
         }
