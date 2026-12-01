@@ -46,7 +46,7 @@ Learning mutations use a home-wide lock. Candidate/session receipts prevent repl
 
 Replacement writes are staged in the same directory and flushed before rename. Locks identify their owner process and serialize stale-lock recovery; orphaned recovery locks use the same recovery procedure. This is local filesystem coordination, not a multi-file database transaction or protection against a malicious process running as the same OS user.
 
-The dashboard binds to loopback, restricts host and origin headers, and escapes stored text before HTML rendering. Burr has no hosted memory service or telemetry endpoint.
+The dashboard binds to loopback, requires a fresh per-launch capability, restricts host and origin headers, and projects display-only response objects before escaping stored text for HTML rendering. Burr has no hosted memory service or telemetry endpoint.
 
 ## Test evidence
 

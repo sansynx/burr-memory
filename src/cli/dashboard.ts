@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { listAllMemories } from "../learning/consolidator.js";
@@ -7,6 +8,111 @@ import {
 } from "../metrics/tracker.js";
 import { listRuns, loadRun } from "../runtime/action-ledger.js";
 import { userHome } from "../shared/home.js";
+import type { BurrStats, MemoryItem, RunSummary } from "../shared/types.js";
+
+interface DashboardMemory {
+  id: string;
+  type: MemoryItem["type"];
+  scope: string;
+  confidence: number;
+  statement: string;
+  successfulReuse: number;
+  failedReuse: number;
+}
+
+interface DashboardRun {
+  sessionId: string;
+  harness: string;
+  toolCalls: number;
+  failedCalls: number;
+  loopsDetected: number;
+  durationMs: number;
+  verified: boolean;
+}
+
+interface DashboardStats {
+  memory: Pick<
+    BurrStats["memory"],
+    "active" | "candidates" | "hitRate" | "searches" | "hits"
+  >;
+  learning: Pick<BurrStats["learning"], "successfulReuse">;
+  runtime: Pick<
+    BurrStats["runtime"],
+    "loopsDetected" | "actionsBlocked" | "verifiedRecoveries"
+  >;
+}
+
+function toDashboardMemory(memory: MemoryItem): DashboardMemory {
+  const scope = memory.scope as MemoryItem["scope"] & { repo?: string };
+  return {
+    id: memory.id,
+    type: memory.type,
+    scope: scope.repo || scope.repository || scope.level,
+    confidence: memory.confidence,
+    statement: memory.statement || memory.title,
+    successfulReuse: memory.evidence.successfulReuse,
+    failedReuse: memory.evidence.failedReuse,
+  };
+}
+
+function toDashboardRun(run: RunSummary): DashboardRun {
+  return {
+    sessionId: run.sessionId,
+    harness: run.harness,
+    toolCalls: run.toolCalls,
+    failedCalls: run.failedCalls,
+    loopsDetected: run.loopsDetected,
+    durationMs: run.durationMs,
+    verified: run.verified,
+  };
+}
+
+function toDashboardStats(stats: BurrStats): DashboardStats {
+  return {
+    memory: {
+      active: stats.memory.active,
+      candidates: stats.memory.candidates,
+      hitRate: stats.memory.hitRate,
+      searches: stats.memory.searches,
+      hits: stats.memory.hits,
+    },
+    learning: { successfulReuse: stats.learning.successfulReuse },
+    runtime: {
+      loopsDetected: stats.runtime.loopsDetected,
+      actionsBlocked: stats.runtime.actionsBlocked,
+      verifiedRecoveries: stats.runtime.verifiedRecoveries,
+    },
+  };
+}
+
+function matchesCapability(
+  supplied: string | null | undefined,
+  expected: string,
+): boolean {
+  if (!supplied) return false;
+  const suppliedBytes = Buffer.from(supplied);
+  const expectedBytes = Buffer.from(expected);
+  return (
+    suppliedBytes.length === expectedBytes.length &&
+    timingSafeEqual(suppliedBytes, expectedBytes)
+  );
+}
+
+function hasDashboardCapability(
+  req: IncomingMessage,
+  url: URL,
+  capability: string,
+): boolean {
+  const authorization = req.headers.authorization;
+  const bearer =
+    typeof authorization === "string"
+      ? /^Bearer ([A-Za-z0-9_-]+)$/.exec(authorization)?.[1]
+      : undefined;
+  return (
+    matchesCapability(bearer, capability) ||
+    matchesCapability(url.searchParams.get("capability"), capability)
+  );
+}
 
 function renderHtml(): string {
   return `<!DOCTYPE html>
@@ -184,10 +290,14 @@ function renderHtml(): string {
     function escapeHtml(value) {
       return String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     }
+    const dashboardCapability = new URLSearchParams(location.search).get('capability');
+    const dashboardFetch = (path) => fetch(path, {
+      headers: { Authorization: 'Bearer ' + dashboardCapability },
+    });
     document.getElementById('localAddress').innerText = location.host + ' | Local Mode';
     async function refreshDashboard() {
       try {
-        const statsRes = await fetch('/api/stats');
+        const statsRes = await dashboardFetch('/api/stats');
         const stats = await statsRes.json();
 
         document.getElementById('activeMemories').innerText = stats.memory.active;
@@ -209,7 +319,7 @@ function renderHtml(): string {
         \`;
 
         // Progression
-        const progRes = await fetch('/api/progression');
+        const progRes = await dashboardFetch('/api/progression');
         const progression = await progRes.json();
         if (progression && progression.length > 0) {
           const maxCalls = Math.max(...progression.map(p => p.toolCalls), 1);
@@ -225,17 +335,17 @@ function renderHtml(): string {
         }
 
         // Memories
-        const memRes = await fetch('/api/memories');
+        const memRes = await dashboardFetch('/api/memories');
         const memories = await memRes.json();
         if (memories && memories.length > 0) {
           document.getElementById('memoriesTable').innerHTML = memories.map(m => \`
             <tr>
               <td><code>\${escapeHtml(m.id)}</code></td>
               <td><span class="tag tag-ember">\${escapeHtml(m.type)}</span></td>
-              <td>\${escapeHtml(m.scope.repo || m.scope.repository || m.scope.level)}</td>
+              <td>\${escapeHtml(m.scope)}</td>
               <td>\${Math.round(m.confidence * 100)}%</td>
-              <td>\${escapeHtml(m.statement || m.title)}</td>
-              <td><span class="tag tag-green">\${escapeHtml(m.evidence.successfulReuse)}</span> / <span class="tag tag-red">\${escapeHtml(m.evidence.failedReuse)}</span></td>
+              <td>\${escapeHtml(m.statement)}</td>
+              <td><span class="tag tag-green">\${escapeHtml(m.successfulReuse)}</span> / <span class="tag tag-red">\${escapeHtml(m.failedReuse)}</span></td>
             </tr>
           \`).join('');
         } else {
@@ -243,7 +353,7 @@ function renderHtml(): string {
         }
 
         // Runs
-        const runsRes = await fetch('/api/runs');
+        const runsRes = await dashboardFetch('/api/runs');
         const runs = await runsRes.json();
         if (runs && runs.length > 0) {
           document.getElementById('runsTable').innerHTML = runs.map(r => \`
@@ -282,11 +392,13 @@ export async function runDashboard(
     throw new Error("Dashboard port must be an integer between 0 and 65535.");
   }
   const home = options.home ?? userHome();
+  const capability = randomBytes(32).toString("base64url");
 
   const server = createServer(
     async (req: IncomingMessage, res: ServerResponse) => {
       res.setHeader("Cache-Control", "no-store");
       res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader("Referrer-Policy", "no-referrer");
       const address = server.address();
       const activePort =
         address && typeof address !== "string" ? address.port : port;
@@ -301,13 +413,28 @@ export async function runDashboard(
         res.end("Forbidden");
         return;
       }
+      let url: URL;
+      try {
+        url = new URL(req.url || "/", "http://127.0.0.1");
+      } catch {
+        res.writeHead(400, { "Content-Type": "text/plain" });
+        res.end("Bad request");
+        return;
+      }
+      if (!hasDashboardCapability(req, url, capability)) {
+        res.writeHead(401, {
+          "Content-Type": "text/plain",
+          "WWW-Authenticate": "Bearer",
+        });
+        res.end("Unauthorized");
+        return;
+      }
       if (req.method !== "GET" && req.method !== "HEAD") {
         res.writeHead(405, { Allow: "GET, HEAD" });
         res.end();
         return;
       }
       try {
-        const url = new URL(req.url || "/", "http://127.0.0.1");
         const pathname = url.pathname;
 
         if (pathname === "/") {
@@ -319,14 +446,18 @@ export async function runDashboard(
         if (pathname === "/api/stats") {
           const stats = await computeBurrStats(home);
           res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(stats));
+          res.end(JSON.stringify(toDashboardStats(stats)));
           return;
         }
 
         if (pathname === "/api/progression") {
           const prog = await computeLearningProgression(home);
           res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(prog));
+          res.end(
+            JSON.stringify(
+              prog.map(({ sequence, toolCalls }) => ({ sequence, toolCalls })),
+            ),
+          );
           return;
         }
 
@@ -335,7 +466,7 @@ export async function runDashboard(
             (memory) => memory.status === "active",
           );
           res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(memories));
+          res.end(JSON.stringify(memories.map(toDashboardMemory)));
           return;
         }
 
@@ -348,7 +479,13 @@ export async function runDashboard(
               .map((id) => loadRun(home, id)),
           );
           res.writeHead(200, { "Content-Type": "application/json" });
-          res.end(JSON.stringify(runs.filter(Boolean)));
+          res.end(
+            JSON.stringify(
+              runs
+                .filter((run): run is RunSummary => run !== null)
+                .map(toDashboardRun),
+            ),
+          );
           return;
         }
 
@@ -372,7 +509,9 @@ export async function runDashboard(
       const address = server.address();
       const activePort =
         address && typeof address !== "string" ? address.port : port;
-      console.log(`Burr Dashboard running at http://127.0.0.1:${activePort}/`);
+      console.log(
+        `Burr Dashboard running at http://127.0.0.1:${activePort}/?capability=${capability}`,
+      );
       console.log("Press Ctrl+C to stop.");
     });
 

@@ -97,7 +97,7 @@ Installing a skill is not proof that an agent follows it. Runtime prevention req
 | `burr stats` / `burr compare <run-a> <run-b>`                                                | Inspect runtime observations                      |
 | `burr memory summary` / `list` / `inspect <id>` / `prune`                                    | Inspect and maintain runtime memory               |
 | `burr doctor`                                                                                | Check local storage health                        |
-| `burr dashboard --port 4747`                                                                 | Open runtime metrics on loopback HTTP             |
+| `burr dashboard --port 4747`                                                                 | Open capability-protected metrics on loopback HTTP |
 
 Claude Code and OpenCode use `/burr-search`, `/burr-capture`, `/burr-resolve`, `/burr-promote`, `/burr-audit`, `/burr-help`, and `/burr`. Codex exposes the corresponding `@burr-*` skills; Pi uses `/skill:burr-*`.
 
@@ -149,7 +149,7 @@ Memory is shared across projects on this machine, not across accounts or teams. 
 
 Known token, password, private-key, email, and home-path patterns are redacted before persistence. Redaction is not a guarantee that arbitrary sensitive data is detected. Do not submit source trees, `.env` contents, or customer data. Filesystem guards reject linked paths and escapes; staged replacements preserve the previous file on write failure. These safeguards do not isolate Burr from another process running as the same OS user.
 
-The dashboard binds to `127.0.0.1`, checks host/origin headers, and escapes stored text. It has no account login. `init` ignores `.burr/` in Git; review generated host files before committing them. Existing user instruction files and edited managed copies are preserved.
+The dashboard binds to `127.0.0.1`, prints a fresh capability URL when it starts, and requires that capability on every dashboard request. It also checks host/origin headers, returns only display-required fields, and escapes stored text. `init` ignores `.burr/` in Git; review generated host files before committing them. Existing user instruction files and edited managed copies are preserved.
 
 </details>
 
