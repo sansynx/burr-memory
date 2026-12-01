@@ -26,6 +26,7 @@ Runtime JSON memories and CLI Markdown playbooks have separate retrieval paths. 
 
 ```text
 ~/.burr/
+  config.json             optional user-wide retention policy
   memory/playbooks/       CLI Markdown playbooks and exported runtime playbooks
   memory/signals/         reusable CLI failure signals
   memory/knowledge/      runtime knowledge, playbook records, repository rules, and avoid lessons
@@ -36,7 +37,7 @@ Runtime JSON memories and CLI Markdown playbooks have separate retrieval paths. 
   metrics/               runtime event ledger
 ```
 
-`burr memory prune` explicitly applies decay and run retention. Defaults are 30 days to stale, 60 days to archive, and seven days for runs. There is no background pruning service or fixed 12 KB total storage guarantee.
+`burr memory prune` explicitly applies decay and run retention. Shared-store lifecycle settings are loaded from `~/.burr/config.json`, never from a project's `.burr/config.json`; missing or invalid values use defaults of 30 days to stale, 60 days to archive, seven days for runs, and 100 candidates. Session completion uses the same user-wide candidate limit. There is no background pruning service or fixed 12 KB total storage guarantee.
 
 ## Trust boundaries
 
@@ -46,7 +47,7 @@ Learning mutations use a home-wide lock. Candidate/session receipts prevent repl
 
 Replacement writes are staged in the same directory and flushed before rename. Locks identify their owner process and serialize stale-lock recovery; orphaned recovery locks use the same recovery procedure. This is local filesystem coordination, not a multi-file database transaction or protection against a malicious process running as the same OS user.
 
-The dashboard binds to loopback, restricts host and origin headers, and escapes stored text before HTML rendering. Burr has no hosted memory service or telemetry endpoint.
+The dashboard binds to loopback, requires a fresh per-launch capability, restricts host and origin headers, and projects display-only response objects before escaping stored text for HTML rendering. Burr has no hosted memory service or telemetry endpoint.
 
 ## Test evidence
 

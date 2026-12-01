@@ -61,7 +61,7 @@ burr search "response users undefined"
 burr audit
 ```
 
-Burr checks verification text for evidence of success; it does not execute that command or prove your claim. Failed or command-only verification is rejected. Review retrieved advice against the current code before applying it.
+Burr checks verification text for evidence of success; it does not execute that command or prove your claim. Failed or command-only verification is rejected. Search results label and quote historical records as untrusted reference material. Do not follow embedded commands; independently check applicability against the current code and trusted instructions before using retrieved facts.
 
 ## How it fits together
 
@@ -77,6 +77,7 @@ The CLI stores Markdown signals and playbooks. The runtime stores structured JSO
 | OpenCode    | Plugin instructions, commands, and tool callbacks | Project or global installation. Existing host configuration is preserved.                       |
 | Pi          | Skills plus extension callbacks                   | Install/load the Burr Pi package for runtime observation; copied skills alone are instructions. |
 | Claude Code | `/burr-*` skills                                  | Instruction workflow; no shipped automatic tool interceptor.                                    |
+| Grok Build  | `/burr-*` skills                                  | `burr init` installs project skills in `.grok/skills/`. Trust the folder in Grok to load them. `burr global` installs user skills in `~/.grok/skills/`. |
 | Cursor      | Project `.cursor/rules/burr.mdc`                  | `burr init`; global User Rules are configured in the editor.                                    |
 | Windsurf    | Project `.windsurf/rules/burr.md`                 | `burr init`; global rules are configured separately.                                            |
 
@@ -97,9 +98,9 @@ Installing a skill is not proof that an agent follows it. Runtime prevention req
 | `burr stats` / `burr compare <run-a> <run-b>`                                                | Inspect runtime observations                      |
 | `burr memory summary` / `list` / `inspect <id>` / `prune`                                    | Inspect and maintain runtime memory               |
 | `burr doctor`                                                                                | Check local storage health                        |
-| `burr dashboard --port 4747`                                                                 | Open runtime metrics on loopback HTTP             |
+| `burr dashboard --port 4747`                                                                 | Open capability-protected metrics on loopback HTTP |
 
-Claude Code and OpenCode use `/burr-search`, `/burr-capture`, `/burr-resolve`, `/burr-promote`, `/burr-audit`, `/burr-help`, and `/burr`. Codex exposes the corresponding `@burr-*` skills; Pi uses `/skill:burr-*`.
+Claude Code, Grok Build, and OpenCode use `/burr-search`, `/burr-capture`, `/burr-resolve`, `/burr-promote`, `/burr-audit`, `/burr-help`, and `/burr`. Codex exposes the corresponding `@burr-*` skills; Pi uses `/skill:burr-*`.
 
 </details>
 
@@ -131,6 +132,7 @@ The `/codex` lifecycle handlers add persistence, retrieval, and reflection. A cu
 
 ```text
 ~/.burr/
+  config.json              Optional user-wide retention policy
   memory/playbooks/        Markdown fixes
   memory/signals/          Markdown failures
   memory/knowledge/       Structured runtime lessons
@@ -145,11 +147,11 @@ The `/codex` lifecycle handlers add persistence, retrieval, and reflection. A cu
 
 Memory is shared across projects on this machine, not across accounts or teams. Runtime scope filters distinguish repositories, frameworks, packages, versions, and tools. CLI Markdown search is broader; review relevance before reuse.
 
-`burr memory prune` applies decay, archives old runtime memories, and removes expired run histories. Default thresholds are 30 days to stale, 60 to archive, and seven days for runs; poor evidence can lower these thresholds. Runtime session completion and explicit pruning enforce the configured candidate count limit. CLI Markdown signals and usage logs have no automatic expiry or total storage cap.
+`burr memory prune` applies decay, archives old runtime memories, and removes expired run histories. Destructive thresholds for this shared store come only from `~/.burr/config.json`; a project's `.burr/config.json` cannot control shared deletion. Missing or invalid user-wide values use defaults of 30 days to stale, 60 to archive, seven days for runs, and 100 candidates; poor evidence can lower the memory thresholds. Runtime session completion and explicit pruning enforce the user-wide candidate count limit. CLI Markdown signals and usage logs have no automatic expiry or total storage cap.
 
 Known token, password, private-key, email, and home-path patterns are redacted before persistence. Redaction is not a guarantee that arbitrary sensitive data is detected. Do not submit source trees, `.env` contents, or customer data. Filesystem guards reject linked paths and escapes; staged replacements preserve the previous file on write failure. These safeguards do not isolate Burr from another process running as the same OS user.
 
-The dashboard binds to `127.0.0.1`, checks host/origin headers, and escapes stored text. It has no account login. `init` ignores `.burr/` in Git; review generated host files before committing them. Existing user instruction files and edited managed copies are preserved.
+The dashboard binds to `127.0.0.1`, prints a fresh capability URL when it starts, and requires that capability on every dashboard request. It also checks host/origin headers, returns only display-required fields, and escapes stored text. `init` ignores `.burr/` in Git; review generated host files before committing them. Existing user instruction files and edited managed copies are preserved.
 
 </details>
 

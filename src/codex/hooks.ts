@@ -21,15 +21,41 @@ import {
   fingerprintOutput,
 } from "../runtime/loop-detector.js";
 import { clip } from "../shared/bounds.js";
-import { loadConfig } from "../shared/config.js";
+import { loadConfig, loadUserMemoryConfig } from "../shared/config.js";
 import { userHome } from "../shared/home.js";
-import { redact } from "../shared/redaction.js";
+import { redactStructured } from "../shared/redaction.js";
+import { repositoryIdentity } from "../shared/repository-identity.js";
 import type {
   CandidateLesson,
   LoopDetectionResult,
   MemoryItem,
   MemoryScope,
 } from "../shared/types.js";
+
+async function normalizeMemoryScope(
+  rawScope: (MemoryScope & { repo?: string }) | undefined,
+  root: string,
+  deriveFromRoot: boolean,
+): Promise<MemoryScope | undefined> {
+  if (!rawScope) return undefined;
+  const level =
+    rawScope.level ??
+    (rawScope.repository || rawScope.repo ? "repository" : "global");
+  const suppliedRepository = rawScope.repository || rawScope.repo;
+  const repository =
+    level === "repository" && deriveFromRoot
+      ? ((await repositoryIdentity(root)) ?? suppliedRepository)
+      : suppliedRepository;
+  return {
+    level,
+    repository,
+    language: rawScope.language,
+    framework: rawScope.framework,
+    package: rawScope.package,
+    packageVersion: rawScope.packageVersion,
+    tool: rawScope.tool,
+  };
+}
 
 export interface CodexPreToolUseInput {
   sessionId: string;
@@ -112,7 +138,7 @@ export async function handlePreToolUse(
     return { allow: true };
   }
 
-  const normalizedArgs = canonicalize(input.args);
+  const normalizedArgs = canonicalize(redactStructured(input.args));
   const inputFp = fingerprintInput(input.tool, normalizedArgs);
   const recentActions = await getSessionActions(home, input.sessionId);
 
@@ -207,15 +233,14 @@ export async function handlePostToolUse(
   if (config.mode === "off" || !config.runtime.enabled) {
     return { success: true, stagnationDetected: false, outputFingerprint: "" };
   }
-  const normalizedArgs = canonicalize(input.args);
+  const normalizedArgs = canonicalize(redactStructured(input.args));
   const inputFp = fingerprintInput(input.tool, normalizedArgs);
   const outputFp = fingerprintOutput(input.output);
+  const redactedOutput = redactStructured(input.output);
   const redactedSnippet = clip(
-    redact(
-      typeof input.output === "string"
-        ? input.output
-        : JSON.stringify(input.output),
-    ),
+    typeof redactedOutput === "string"
+      ? redactedOutput
+      : (JSON.stringify(redactedOutput) ?? ""),
     1000,
   );
 
@@ -279,7 +304,8 @@ export async function handleSessionStart(
   options: { home?: string; root?: string; harness?: string } = {},
 ): Promise<CodexSessionStartResult> {
   const home = options.home ?? userHome();
-  const root = options.root ?? input.root ?? process.cwd();
+  const explicitRoot = options.root ?? input.root;
+  const root = explicitRoot ?? process.cwd();
   const config = await loadConfig(root);
 
   if (config.mode === "off") {
@@ -290,30 +316,21 @@ export async function handleSessionStart(
     };
   }
 
+  const normalizedScope = await normalizeMemoryScope(
+    input.scope as (MemoryScope & { repo?: string }) | undefined,
+    root,
+    explicitRoot !== undefined,
+  );
+
   await recordMetricsEvent(
     {
       sessionId: input.sessionId,
       type: "session_start",
       harness: options.harness ?? "codex",
-      data: { taskDescription: input.taskDescription, scope: input.scope },
+      data: { taskDescription: input.taskDescription, scope: normalizedScope },
     },
     home,
   );
-
-  const rawScope = input.scope as (MemoryScope & { repo?: string }) | undefined;
-  const normalizedScope: MemoryScope | undefined = rawScope
-    ? {
-        level:
-          rawScope.level ??
-          (rawScope.repository || rawScope.repo ? "repository" : "global"),
-        repository: rawScope.repository || rawScope.repo,
-        language: rawScope.language,
-        framework: rawScope.framework,
-        package: rawScope.package,
-        packageVersion: rawScope.packageVersion,
-        tool: rawScope.tool,
-      }
-    : undefined;
 
   const retrieved = await retrieveRelevantMemories({
     scope: normalizedScope,
@@ -357,7 +374,9 @@ export async function handleSessionEnd(
   options: { home?: string; root?: string; harness?: string } = {},
 ): Promise<CodexSessionEndResult> {
   const home = options.home ?? userHome();
-  const config = await loadConfig(options.root ?? input.root ?? process.cwd());
+  const explicitRoot = options.root ?? input.root;
+  const root = explicitRoot ?? process.cwd();
+  const config = await loadConfig(root);
   if (config.mode === "off") {
     return {
       sessionId: input.sessionId,
@@ -400,20 +419,14 @@ export async function handleSessionEnd(
     };
   }
 
-  const rawEndScope = (input.scope ?? { level: "global" }) as MemoryScope & {
-    repo?: string;
-  };
-  const defaultScope: MemoryScope = {
-    level:
-      rawEndScope.level ??
-      (rawEndScope.repository || rawEndScope.repo ? "repository" : "global"),
-    repository: rawEndScope.repository || rawEndScope.repo,
-    language: rawEndScope.language,
-    framework: rawEndScope.framework,
-    package: rawEndScope.package,
-    packageVersion: rawEndScope.packageVersion,
-    tool: rawEndScope.tool,
-  };
+  const userMemoryConfig = await loadUserMemoryConfig(home);
+
+  const defaultScope =
+    (await normalizeMemoryScope(
+      (input.scope ?? { level: "global" }) as MemoryScope & { repo?: string },
+      root,
+      explicitRoot !== undefined,
+    )) ?? { level: "global" };
 
   const reflection = await reflectOnSession({
     sessionId: input.sessionId,
@@ -434,7 +447,7 @@ export async function handleSessionEnd(
 
   for (const candidate of reflection.candidates) {
     await saveCandidate(candidate, home);
-    await trimCandidates(home, config.memory.maxCandidates);
+    await trimCandidates(home, userMemoryConfig.maxCandidates);
     await recordMetricsEvent(
       {
         sessionId: input.sessionId,

@@ -31,6 +31,7 @@ const LEGACY_SKILL_HASHES: Record<(typeof SKILLS)[number], string[]> = {
   "burr-search": [
     "aa97252568466cd139f73138883e4f6295e6364400dc4becf8e0ae87d89550b5",
     "f635305eeb960f3890732e8212c5309afb8f5d9e3a46dcc85d6e47bb0c36947e",
+    "74b85e352d82f6e99799f880d9ab85647d56cc0ebc74fc732dca8eab90ddfea4",
   ],
   "burr-capture": [
     "bc2da5ebb465452456bc0d6e3264a7bcb4d1564bb6d1b6f983b16af9d6ada1e0",
@@ -149,6 +150,7 @@ export async function runGlobal(
       managedSkill,
       LEGACY_SKILL_HASHES[name],
     );
+    await write(`.grok/skills/${name}/SKILL.md`, managedSkill);
     await write(
       `.pi/agent/skills/${name}/SKILL.md`,
       managedSkill,
@@ -171,6 +173,7 @@ export async function runGlobal(
   );
   await write(".config/opencode/burr-instructions.md", windsurf, [
     "ef5d6f893d986c504e29e47d7d8a2f76194ba354a1e0bff989b227aa78db97e9",
+    "421a72a8be88c885d9270fea9ff4e65979cdd03ecb08778765ed24f32ac63fd1",
   ]);
   note(
     ".config/opencode/opencode.json",

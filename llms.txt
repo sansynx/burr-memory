@@ -30,7 +30,7 @@ The caller is responsible for truthful verification. Burr does not execute the v
 
 ## Hosts
 
-Claude Code uses `/burr-*`, Codex uses `@burr-*`, and Pi uses `/skill:burr-*`. OpenCode loads the bundled plugin. Cursor and Windsurf receive rules. Existing user instructions and edited host files are preserved.
+Claude Code and Grok Build use `/burr-*`, Codex uses `@burr-*`, and Pi uses `/skill:burr-*`. OpenCode loads the bundled plugin. Cursor and Windsurf receive rules. Existing user instructions and edited host files are preserved.
 
 ## Runtime API
 
@@ -54,7 +54,7 @@ The root import is the OpenCode plugin. `init` and `global` register native Code
 
 `burr stats`, `burr compare <run-a> <run-b>`, and `burr dashboard --port 4747` inspect runtime data. CLI Markdown search and runtime JSON retrieval are separate paths. `burr memory list`, `burr memory inspect <id>`, and `burr memory summary` inspect runtime memories.
 
-Run `burr memory prune` explicitly to mark old memories stale, archive them, and delete expired run history. Defaults are 30 days, 60 days, and seven days respectively. No background scheduler or fixed total storage cap is supplied. `burr doctor` reports directory health and storage counts; it cannot certify host hook registration.
+Run `burr memory prune` explicitly to mark old memories stale, archive them, and delete expired run history. Shared-store retention is read from `~/.burr/config.json`, never project config; missing values default to 30 days, 60 days, seven days, and 100 candidates. No background scheduler or fixed total storage cap is supplied. `burr doctor` reports directory health and storage counts; it cannot certify host hook registration.
 
 ## Evidence
 

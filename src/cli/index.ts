@@ -10,6 +10,7 @@ import { runInit } from "./init.js";
 import { runMemoryCmd } from "./memory-cmd.js";
 import { runStats } from "./stats.js";
 import { summarizeUsage } from "../shared/ledger.js";
+import { formatSearchHitsForContext } from "../shared/search.js";
 import {
   captureSignal,
   promotePlaybook,
@@ -40,7 +41,8 @@ Usage:
   burr help                    this screen
 
 Hosts: OpenAI Codex, Claude Code /burr-search, OpenCode /burr-search,
-Pi /skill:burr-search. Cursor and Windsurf use the always-on rule only.
+Pi /skill:burr-search, Grok Build /burr-search. Cursor and Windsurf use the
+always-on rule only.
 `;
 
 function flag(args: string[], name: string): string | undefined {
@@ -132,9 +134,7 @@ export async function main(argv: string[]): Promise<number> {
       console.log("miss");
       return 0;
     }
-    for (const hit of hits) {
-      console.log(`${hit.path}  [${hit.source}]\n  ${hit.excerpt}\n`);
-    }
+    console.log(formatSearchHitsForContext(hits));
     return 0;
   }
 

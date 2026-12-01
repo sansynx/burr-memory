@@ -9,8 +9,10 @@ import {
   handleSessionStart,
 } from "../../src/codex/hooks.js";
 import {
+  listCandidates,
   listAllMemories,
   promoteCandidate,
+  saveCandidate,
 } from "../../src/learning/consolidator.js";
 import { getSessionActions } from "../../src/runtime/action-ledger.js";
 import {
@@ -44,6 +46,49 @@ describe("OpenAI Codex Runtime Hooks", () => {
         home,
       );
       expect(JSON.stringify(await loadAllEvents(home))).not.toContain(secret);
+    });
+  });
+
+  it("persists CLI credentials only through redacted fingerprints", async () => {
+    await withTempDir(async (home) => {
+      const first = ["synthetic", "hook", "first"].join("-");
+      const second = ["synthetic", "hook", "second"].join("-");
+
+      for (const secret of [first, second]) {
+        await handlePostToolUse(
+          {
+            sessionId: "redacted-cli-session",
+            tool: "exec",
+            args: {
+              cmd: `deploy --token ${secret} --region local`,
+              argv: ["deploy", "--api-key", secret, "--region", "local"],
+            },
+            output: {
+              message: `failed --password "${secret}" in --region local`,
+              token: secret,
+            },
+          },
+          { home },
+        );
+      }
+
+      const actions = await getSessionActions(home, "redacted-cli-session");
+      const serialized = JSON.stringify(actions);
+      expect(actions).toHaveLength(2);
+      expect(serialized).not.toContain(first);
+      expect(serialized).not.toContain(second);
+      expect(serialized).toContain("[REDACTED]");
+      expect(serialized).toContain("--region local");
+      expect(actions[0]?.normalizedArgs).toEqual({
+        argv: ["deploy", "--api-key", "[REDACTED]", "--region", "local"],
+        cmd: "deploy --token [REDACTED] --region local",
+      });
+      expect(actions[0]?.inputFingerprint).toBe(
+        actions[1]?.inputFingerprint,
+      );
+      expect(actions[0]?.outputFingerprint).toBe(
+        actions[1]?.outputFingerprint,
+      );
     });
   });
 
@@ -267,6 +312,64 @@ describe("OpenAI Codex Runtime Hooks", () => {
 
       const all = await listAllMemories(home);
       expect(all.length).toBeGreaterThan(0);
+    });
+  });
+
+  it("uses user-wide candidate retention at session end", async () => {
+    await withTempDir(async (root) => {
+      await withTempDir(async (home) => {
+        for (let day = 1; day <= 2; day += 1) {
+          await saveCandidate(
+            {
+              id: `existing-candidate-${day}`,
+              type: "repository-rule",
+              statement: `Existing candidate ${day}`,
+              scope: { level: "repository", repository: "other/project" },
+              evidence: {
+                sessionId: `existing-session-${day}`,
+                observedCount: 1,
+                verified: true,
+              },
+              confidence: 0.8,
+              createdAt: `2026-09-0${day}T00:00:00Z`,
+              status: "candidate",
+            },
+            home,
+          );
+        }
+
+        await mkdir(join(root, ".burr"));
+        await writeFile(
+          join(root, ".burr", "config.json"),
+          JSON.stringify({ memory: { maxCandidates: 1 } }),
+        );
+        await writeFile(
+          join(home, ".burr", "config.json"),
+          JSON.stringify({ memory: { maxCandidates: 2 } }),
+        );
+
+        await handlePostToolUse(
+          {
+            sessionId: "shared-retention-session",
+            tool: "search",
+            args: { query: "shared retention" },
+            output: "found result",
+          },
+          { home, root },
+        );
+        await handleSessionEnd(
+          {
+            sessionId: "shared-retention-session",
+            verified: true,
+            scope: { level: "repository", repository: "current/project" },
+          },
+          { home, root },
+        );
+
+        expect((await listCandidates(home)).map(({ id }) => id)).toEqual([
+          "existing-candidate-2",
+        ]);
+      });
     });
   });
 

@@ -1,7 +1,5 @@
 import { createHash } from "node:crypto";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
-import { basename, dirname, isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { loadConfig } from "../shared/config.js";
 import { readInside, writeInside, withInsideLock } from "../shared/fs.js";
 import { userHome } from "../shared/home.js";
@@ -44,24 +42,6 @@ function toolError(response: unknown): string | undefined {
   )
     return response;
   return undefined;
-}
-
-async function repositoryName(root: string): Promise<string> {
-  try {
-    const { stdout } = await promisify(execFile)(
-      "git",
-      ["-C", root, "config", "--get", "remote.origin.url"],
-      { timeout: 1500, windowsHide: true },
-    );
-    const remote = stdout.trim();
-    const path = remote.includes("://")
-      ? new URL(remote).pathname
-      : remote.match(/^[^/]+@[^:]+:(.+)$/)?.[1];
-    if (path) return path.replace(/^\/+|\.git$/g, "");
-  } catch {
-    /* A project without a remote uses its directory name. */
-  }
-  return basename(root);
 }
 
 async function configuredRoot(cwd: string): Promise<string> {
@@ -169,7 +149,7 @@ async function dispatch(
       {
         sessionId,
         root,
-        scope: { level: "repository", repository: await repositoryName(root) },
+        scope: { level: "repository" },
       },
       context,
     );

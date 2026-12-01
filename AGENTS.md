@@ -12,7 +12,7 @@
 - Edit skills in `skills/`, instructions in `templates/`, and runtime code in `src/`.
 - `.opencode/plugins/burr.mjs` and `pi-extension/index.ts` are shipped host adapters.
 - Do not commit generated host copies under `.agents/`, `.claude/`, `.cursor/`,
-  `.pi/`, `.windsurf/`, or `.opencode/command/`.
+  `.grok/skills/`, `.pi/`, `.windsurf/`, or `.opencode/command/`.
 - Do not commit `.burr/`, `dist/`, package tarballs, or test output.
 
 ## Safety

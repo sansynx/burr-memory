@@ -128,6 +128,14 @@ export async function loadConfig(root: string): Promise<BurrConfig> {
   }
 }
 
+// Shared-store lifecycle policy must be colocated with the user-owned store.
+export async function loadUserMemoryConfig(
+  home: string,
+): Promise<MemoryConfig> {
+  const { memory } = await loadConfig(home);
+  return memory;
+}
+
 export async function saveConfig(
   root: string,
   partial: Partial<BurrConfig>,

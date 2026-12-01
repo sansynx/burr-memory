@@ -6,7 +6,7 @@ import {
   trimCandidates,
 } from "../learning/consolidator.js";
 import { cleanOldRuns } from "../runtime/action-ledger.js";
-import { loadConfig } from "../shared/config.js";
+import { loadUserMemoryConfig } from "../shared/config.js";
 import { userHome } from "../shared/home.js";
 
 export async function runMemoryCmd(
@@ -79,7 +79,7 @@ export async function runMemoryCmd(
 
   if (subcommand === "prune") {
     console.log("Applying memory decay and cleaning old run history...");
-    const { memory } = await loadConfig(options.root ?? process.cwd());
+    const memory = await loadUserMemoryConfig(home);
     const result = await applyMemoryDecayAndPruning(
       home,
       memory.archiveAfterDays,

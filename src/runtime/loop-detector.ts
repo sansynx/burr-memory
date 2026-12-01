@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { clip } from "../shared/bounds.js";
+import { redactStructured } from "../shared/redaction.js";
 import { tokenize } from "../shared/tokens.js";
 import type {
   BurrAction,
@@ -26,14 +27,17 @@ export function canonicalize(val: unknown): unknown {
 }
 
 export function fingerprintInput(tool: string, args: unknown): string {
-  const canonical = canonicalize(args);
+  const canonical = canonicalize(redactStructured(args));
   const str = `${tool.trim().toLowerCase()}:${JSON.stringify(canonical)}`;
   return createHash("sha256").update(str).digest("hex").slice(0, 16);
 }
 
 export function fingerprintOutput(output: unknown): string {
+  const redacted = redactStructured(output);
   const text =
-    typeof output === "string" ? output : JSON.stringify(canonicalize(output));
+    typeof redacted === "string"
+      ? redacted
+      : JSON.stringify(canonicalize(redacted));
   const normalized = clip(
     String(text ?? "")
       .trim()
@@ -412,7 +416,8 @@ export class LoopDetector {
     output?: unknown,
     status: "completed" | "failed" = "completed",
   ): void {
-    const inFp = fingerprintInput(tool, args);
+    const normalizedArgs = canonicalize(redactStructured(args));
+    const inFp = fingerprintInput(tool, normalizedArgs);
     const outFp = output !== undefined ? fingerprintOutput(output) : undefined;
     this.actions.push({
       sessionId: "default",
@@ -420,7 +425,7 @@ export class LoopDetector {
       timestamp: new Date().toISOString(),
       harness: "generic",
       tool,
-      normalizedArgs: args,
+      normalizedArgs,
       inputFingerprint: inFp,
       outputFingerprint: outFp,
       status,
